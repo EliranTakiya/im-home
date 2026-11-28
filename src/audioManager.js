@@ -1,6 +1,34 @@
 export const AUDIO_PREFERENCES_KEY = 'im-home-audio-preferences-v1'
 export const DEFAULT_AUDIO_PREFERENCES = Object.freeze({ musicEnabled: true, effectsEnabled: true, musicVolume: 0.3, effectsVolume: 0.6 })
 
+export const SOUND_EVENT_PROFILES = Object.freeze({
+  button: { notes: [680, 430], wave: 'triangle', duration: 0.075, level: 0.026, spacing: 0.018 },
+  movement: { notes: [190, 145], wave: 'sine', duration: 0.12, level: 0.025, spacing: 0.045 },
+  blocked: { notes: [105, 72], wave: 'sine', duration: 0.13, level: 0.032, spacing: 0.025 },
+  builderPlace: { notes: [320, 510], wave: 'triangle', duration: 0.18, level: 0.035, spacing: 0.04 },
+  builderRemove: { notes: [410, 230], wave: 'square', duration: 0.16, level: 0.022, spacing: 0.035 },
+  trap: { notes: [270, 125], wave: 'square', duration: 0.2, level: 0.033, spacing: 0.045 },
+  damage: { notes: [150, 88], wave: 'triangle', duration: 0.17, level: 0.04, spacing: 0.035 },
+  equipment: { notes: [440, 690], wave: 'sine', duration: 0.22, level: 0.03, spacing: 0.055 },
+  guestPerk: { notes: [360, 540, 720], wave: 'sine', duration: 0.32, level: 0.027, spacing: 0.06 },
+  hostPerk: { notes: [180, 270, 405], wave: 'triangle', duration: 0.36, level: 0.04, spacing: 0.055 },
+  guardian: { notes: [196, 147, 110], wave: 'sine', duration: 0.52, level: 0.03, spacing: 0.1 },
+  discovery: { notes: [523, 659, 880], wave: 'sine', duration: 0.5, level: 0.032, spacing: 0.09 },
+  victory: { notes: [523.25, 659.25, 783.99], wave: 'sine', duration: 0.42, level: 0.045, spacing: 0.11 },
+  defeat: { notes: [392, 329.63, 261.63], wave: 'sine', duration: 0.42, level: 0.04, spacing: 0.11 },
+})
+
+export function soundForVisitEvent(event) {
+  if (event?.type === 'arrive') return 'discovery'
+  if (event?.type === 'complete') return null
+  if (event?.type === 'damage' || event?.type === 'death') return 'damage'
+  if (event?.type === 'equipment') return 'equipment'
+  if (event?.type === 'manual' || event?.type === 'gas' || event?.type === 'door' || event?.type === 'delay' || event?.type === 'restart') return 'trap'
+  if (event?.type === 'spectator-block' || event?.type === 'blocked' || event?.type === 'stun') return 'blocked'
+  if (event?.type === 'guardian' && event.guardianEvent === 'entered') return 'guardian'
+  return null
+}
+
 // No soundtrack files are currently shipped with the project. Add licensed,
 // optimized loop files here when they are available; null keeps playback silent.
 export const AUDIO_ASSETS = Object.freeze({
@@ -75,6 +103,7 @@ export class AudioManager {
     this.transition = 0
     this.lastClickAt = -Infinity
     this.playedOutcomes = new Set()
+    this.playedSoundKeys = new Set()
   }
 
   getPreferences() { return { ...this.preferences } }
@@ -214,51 +243,48 @@ export class AudioManager {
   playUiClick(eventTime = globalThis.performance?.now?.() ?? Date.now()) {
     if (!this.preferences.effectsEnabled || eventTime - this.lastClickAt < 45) return
     this.lastClickAt = eventTime
+    this.playSound('button')
+  }
+
+  playSound(sound, dedupeKey = null) {
+    const profile = SOUND_EVENT_PROFILES[sound]
+    if (!this.preferences.effectsEnabled || !profile) return false
+    if (dedupeKey !== null) {
+      const key = `${sound}:${dedupeKey}`
+      if (this.playedSoundKeys.has(key)) return false
+      this.playedSoundKeys.add(key)
+      if (this.playedSoundKeys.size > 512) this.playedSoundKeys.delete(this.playedSoundKeys.values().next().value)
+    }
     const context = this.createAudioContext()
-    if (!context) return
+    if (!context) return false
     const play = () => {
-      const oscillator = context.createOscillator()
-      const gain = context.createGain()
-      const now = context.currentTime
-      const level = 0.035 * this.preferences.effectsVolume
-      oscillator.type = 'sine'
-      oscillator.frequency.setValueAtTime(720, now)
-      oscillator.frequency.exponentialRampToValueAtTime(470, now + 0.065)
-      gain.gain.setValueAtTime(0.0001, now)
-      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), now + 0.008)
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075)
-      oscillator.connect(gain)
-      gain.connect(context.destination)
-      oscillator.start(now)
-      oscillator.stop(now + 0.08)
+      profile.notes.forEach((frequency, index) => {
+        const oscillator = context.createOscillator()
+        const gain = context.createGain()
+        const startAt = context.currentTime + index * profile.spacing
+        const endAt = startAt + profile.duration
+        oscillator.type = profile.wave
+        oscillator.frequency.setValueAtTime(frequency, startAt)
+        gain.gain.setValueAtTime(0.0001, startAt)
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, profile.level * this.preferences.effectsVolume), startAt + Math.min(0.018, profile.duration / 5))
+        gain.gain.exponentialRampToValueAtTime(0.0001, endAt)
+        oscillator.connect(gain)
+        gain.connect(context.destination)
+        oscillator.start(startAt)
+        oscillator.stop(endAt + 0.01)
+      })
     }
     if (context.state === 'suspended') context.resume?.().then(play).catch?.(() => {})
     else play()
+    return true
   }
 
   playOutcome(outcome, visitId) {
-    if (!this.preferences.effectsEnabled || !['victory', 'defeat'].includes(outcome)) return
+    if (!['victory', 'defeat'].includes(outcome)) return
     const key = `${visitId}:${outcome}`
     if (this.playedOutcomes.has(key)) return
     this.playedOutcomes.add(key)
-    const context = this.createAudioContext()
-    if (!context || context.state === 'suspended') return
-    const notes = outcome === 'victory' ? [523.25, 659.25, 783.99] : [392, 329.63, 261.63]
-    notes.forEach((frequency, index) => {
-      const oscillator = context.createOscillator()
-      const gain = context.createGain()
-      const startAt = context.currentTime + index * 0.11
-      const peak = 0.055 * this.preferences.effectsVolume
-      oscillator.type = 'sine'
-      oscillator.frequency.setValueAtTime(frequency, startAt)
-      gain.gain.setValueAtTime(0.0001, startAt)
-      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), startAt + 0.035)
-      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.42)
-      oscillator.connect(gain)
-      gain.connect(context.destination)
-      oscillator.start(startAt)
-      oscillator.stop(startAt + 0.44)
-    })
+    this.playSound(outcome, key)
   }
 
   attachLifecycleHandling(documentRef = globalThis.document) {

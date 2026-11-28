@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ROOM_COST, calculateBuildBudget, changeTrapType, createCompoundData, entranceSide, loadCompound, loadSavedItems, moveItem, placePassageTile, placeRoom, placeTrap, removeItem, removePassageTile, saveCompound as saveCompoundData, spentBudget, toggleTrapVisibility as toggleTrapVisibilityInItems, updateTrapSettings } from './compound.js'
 import { calculateTrapPrice, DEFAULT_TRAP_TYPE, TRAP_TYPES, TRAP_TYPE_LIST } from './traps.js'
+import { audioManager } from './audioManager.js'
 import { analyzeCompoundPaths, isWalkableTile, minimumVisitSteps, relocatePersonalEntrance } from './navigation.js'
 import { BUILDER_MAP_METRICS, LANDSCAPE_BUILDER_MAP_METRICS, calculateBuilderMapGeometry } from './builderMapSizing.js'
 import { ActionFooter, FloatingInspector, MapFirstLayout, MessageLayer, WorkspaceFrame } from './GameShell.jsx'
@@ -45,7 +46,7 @@ function CompoundMap({ items, passages, map, tool, moveId, onCellClick, onItemCl
     <div className="map-coordinates map-coordinates-top">{Array.from({ length: columns }, (_, i) => <span key={i}>{String.fromCharCode(65 + i)}</span>)}</div>
     <div className="map-with-rows"><div className="map-coordinates map-coordinates-side">{Array.from({ length: rows }, (_, i) => <span key={i}>{String(i + 1).padStart(2, '0')}</span>)}</div>
       <div className="compound-grid" style={{ '--cols': columns, '--rows': rows, ...openingStyle }}>
-        {cells.map(({ x, y, item, entrance, destination, corridor, gasZone }) => <button
+        {cells.map(({ x, y, item, entrance, destination, corridor, gasZone }) => <button data-sound="gameplay"
           key={`${x}-${y}`}
           className={`map-cell ${item ? `cell-${item.type}` : ''} ${item?.type === 'trap' ? `trap-kind-${item.trapType}` : ''} ${item?.type === 'trap' && item.visibility === 'hidden' ? 'cell-trap-hidden' : ''} ${gasZone ? 'cell-gas-zone' : ''} ${corridor ? 'cell-corridor' : ''} ${entrance ? 'cell-entrance' : ''} ${destination ? 'cell-destination' : ''} ${moveId && item?.id === moveId ? 'cell-selected' : ''} ${!item && !corridor && !entrance && !gasZone ? 'cell-wall' : ''}`}
           aria-label={item ? `${item.name || item.label || 'מלכודת'}${item.type === 'trap' ? item.visibility === 'hidden' ? ', נסתרת' : ', גלויה' : ''}, ${String.fromCharCode(65 + x)}${y + 1}` : gasZone ? 'אזור השפעה של מלכודת גז' : entrance ? 'כניסה ראשית' : corridor ? 'מסדרון, משבצת פנויה' : 'שטח פנוי לבנייה'}
@@ -88,7 +89,7 @@ function BuilderToolbar({ tool, setTool, moveId, setMoveId, selectedItem, select
     {tool === 'trap' && <div className="trap-type-picker" aria-label="בחירת סוג מלכודת">{TRAP_TYPE_LIST.map((definition) => <button key={definition.id} className={`trap-type-choice ${selectedTrapType === definition.id ? 'type-choice-active' : ''}`} onClick={() => onSelectTrapType(definition.id)}><span className={`trap-kind-${definition.id}`}>{definition.glyph}</span><b>{definition.name}</b><small>{calculateTrapPrice({ trapType: definition.id, effect: definition.defaultEffect })} מטבעות</small></button>)}</div>}
     <div className="tool-divider" />
     <button className={`edit-option ${moveId ? 'edit-active' : ''}`} onClick={() => { setMoveId(moveId ? null : 'choose'); setTool(null) }}><span>✥</span> הזזת פריט</button>
-    <button className="edit-option remove-option" onClick={onRemove}><span>⌫</span> הסרת פריט נבחר</button>
+    <button data-sound="gameplay" className="edit-option remove-option" onClick={onRemove}><span>⌫</span> הסרת פריט נבחר</button>
     {selectedItem && <div className="selected-item-card"><span>פריט נבחר</span><b>{selectedItem.type === 'trap' ? selectedItem.name : selectedItem.label}</b>{selectedItem.type === 'trap' ? <>
       <p>{selectedItem.description}</p><p>מחיר: <strong>{selectedItem.price}</strong> מטבעות · גילוי: <strong>{selectedItem.visibility === 'hidden' ? 'נסתרת' : 'גלויה'}</strong></p>
       <label className="trap-setting">שם המלכודת<input value={selectedItem.name} maxLength={32} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { name: event.target.value })} /></label>
@@ -219,6 +220,7 @@ export default function Builder({ onHome }) {
     }
     if (moveId && moveId !== 'choose') {
       const result = moveItem(items, moveId, x, y, compound.map)
+      if (!result.error) audioManager.playSound('builderPlace', `move:${moveId}:${x}:${y}:${Date.now()}`)
       if (result.error) { setNotice(result.error === 'route' ? 'ההזזה חוסמת את הדרך לכניסה. בחרו מקום אחר.' : 'אי אפשר להעביר פריט למקום תפוס או מחוץ למפה.'); return }
       setItems(result.items)
       setSelectedId(moveId); setMoveId(null); setNotice('הפריט הוזז.')
@@ -228,6 +230,7 @@ export default function Builder({ onHome }) {
       if (remaining < ROOM_COST) { setNotice('אין מספיק תקציב לחדר נוסף.'); return }
       const newId = `room-${Date.now()}`
       const result = placeRoom(items, x, y, newId, compound.map)
+      if (!result.error) audioManager.playSound('builderPlace', `room:${newId}`)
       if (result.error) { setNotice('בחרו שטח פנוי מחוץ למסלול הכניסה.'); return }
       setItems(result.items); setSelectedId(result.item.id); setTool(null); setNotice('נוסף חדר חדש.')
       return
@@ -237,6 +240,7 @@ export default function Builder({ onHome }) {
       if (!mapTile) { setNotice('אפשר להציב מלכודת בחדר או במסדרון בלבד. בנו מעבר תחילה.'); return }
       if (remaining < TRAP_TYPES[selectedTrapType].price) { setNotice('אין מספיק תקציב למלכודת נוספת.'); return }
       const result = placeTrap(items, x, y, `trap-${Date.now()}`, selectedTrapType, compound.map)
+      if (!result.error) audioManager.playSound('builderPlace', `trap:${result.item.id}`)
       if (result.error) { setNotice(result.error === 'route' ? 'הצבה זו מונעת מעבר עוקף לכניסה. בחרו מקום אחר.' : 'בחרו מסדרון או שטח פנוי, והשאירו את הכניסה פתוחה.') ; return }
       setItems(result.items); setSelectedId(result.item.id); setTool(null); setNotice('נוספה מלכודת. אפשר לזהות אותה ולעקוף אותה.')
       return
@@ -246,6 +250,7 @@ export default function Builder({ onHome }) {
       if (existingPassage) {
         const removal = removePassageTile(compound.map.passages, x, y)
         if (removal.passages) {
+          audioManager.playSound('builderRemove', `passage:${x}:${y}:${Date.now()}`)
           setPassages(removal.passages)
           setNotice('מקטע המסדרון הוסר. בדקו שהחדרים עדיין מחוברים לכניסה.')
         } else setNotice('זהו מעבר בסיסי ונדרש במתחם. אפשר לערוך את המקטעים הנוספים.')
@@ -253,6 +258,7 @@ export default function Builder({ onHome }) {
       }
       if (compound.map.rooms.some((room) => x >= room.x && x < room.x + room.w && y >= room.y && y < room.y + room.h)) { setNotice('המשבצת כבר נמצאת בתוך חדר.'); return }
       const result = placePassageTile(compound.map.passages, x, y, compound.map)
+      if (!result.error) audioManager.playSound('builderPlace', `passage:${x}:${y}:${Date.now()}`)
       if (result.error) { setNotice('אי אפשר להוסיף מסדרון במשבצת הזו.'); return }
       setPassages(result.passages)
       setNotice('נוספה משבצת מסדרון. המשיכו לחבר אותה לרשת המעברים.')
@@ -269,7 +275,9 @@ export default function Builder({ onHome }) {
   }
 
   function removeSelected() {
+    if (selectedId && !items.some((item) => item.id === selectedId)) return
     if (!selectedId) { setNotice('בחרו קודם חדר או מלכודת להסרה.'); return }
+    audioManager.playSound('builderRemove', `item:${selectedId}:${Date.now()}`)
     setItems((current) => removeItem(current, selectedId))
     setSelectedId(null); setMoveId(null); setNotice('הפריט הוסר והתקציב הוחזר.')
   }
@@ -315,7 +323,7 @@ export default function Builder({ onHome }) {
     eyebrow={selectedItem.type === 'trap' ? 'הגדרות מלכודת' : 'פרטי חדר'}
     onClose={closeInspector}
     className="builder-item-inspector"
-    footer={<ActionFooter className="builder-inspector-actions"><button type="button" className="builder-inspector-close" onClick={closeInspector}>סגירה</button><button type="button" className="remove-option builder-inspector-delete" onClick={removeSelected}>מחיקת פריט</button><button type="button" className="save-button builder-inspector-save" onClick={saveCompound} disabled={!routeAnalysis.reachable}>{savedMessage ? 'נשמר' : 'שמירת המתחם'}</button></ActionFooter>}
+    footer={<ActionFooter className="builder-inspector-actions"><button type="button" className="builder-inspector-close" onClick={closeInspector}>סגירה</button><button data-sound="gameplay" type="button" className="remove-option builder-inspector-delete" onClick={removeSelected}>מחיקת פריט</button><button type="button" className="save-button builder-inspector-save" onClick={saveCompound} disabled={!routeAnalysis.reachable}>{savedMessage ? 'נשמר' : 'שמירת המתחם'}</button></ActionFooter>}
   >{toolbar}</FloatingInspector>
 
   return <main className="builder-screen" dir="rtl">

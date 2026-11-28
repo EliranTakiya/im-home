@@ -22,6 +22,7 @@ import { loadPerkStore, savePerkStore, syncGuestChallengePerkRewards } from './p
 import './App.css'
 import './CommandCenter.css'
 import './VisitNavigation.css'
+import './PhysicalButtons.css'
 
 function HomeMark() {
   return (
@@ -52,13 +53,50 @@ function App() {
   useEffect(() => audioManager.attachLifecycleHandling(), [])
 
   useEffect(() => {
+    let pressedSoundTarget = null
+    let pointerDownAt = -Infinity
     const handleUserInteraction = (event) => {
       audioManager.unlockFromUserGesture()
       const target = event.target instanceof Element ? event.target.closest('button:not(:disabled),a[href],[role="button"]') : null
-      if (target) audioManager.playUiClick(event.timeStamp)
+      if (target && target.dataset.sound !== 'none' && target.dataset.sound !== 'gameplay' && (target !== pressedSoundTarget || event.timeStamp - pointerDownAt > 1000)) audioManager.playUiClick(event.timeStamp)
+      pressedSoundTarget = null
     }
+    const pressedTarget = (event) => {
+      const target = event.target instanceof Element ? event.target.closest('button:not(:disabled),a[href],[role="button"]') : null
+      target?.classList.add('is-physically-pressed')
+      if (target) {
+        audioManager.unlockFromUserGesture()
+        if (target.dataset.sound !== 'none' && target.dataset.sound !== 'gameplay') audioManager.playUiClick(event.timeStamp)
+        pressedSoundTarget = target
+        pointerDownAt = event.timeStamp
+      }
+    }
+    const releasePressed = () => document.querySelectorAll('.is-physically-pressed').forEach((element) => element.classList.remove('is-physically-pressed'))
+    const onKeyDown = (event) => {
+      if (!['Enter', ' '].includes(event.key) || event.repeat) return
+      const target = event.target instanceof Element ? event.target.closest('button:not(:disabled),a[href],[role="button"]') : null
+      target?.classList.add('is-physically-pressed')
+    }
+    const onKeyUp = (event) => { if (['Enter', ' '].includes(event.key)) releasePressed() }
+    const onPointerCancel = () => { pressedSoundTarget = null; releasePressed() }
     document.addEventListener('click', handleUserInteraction, true)
-    return () => document.removeEventListener('click', handleUserInteraction, true)
+    document.addEventListener('pointerdown', pressedTarget, true)
+    document.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('pointerup', releasePressed, true)
+    window.addEventListener('pointercancel', onPointerCancel, true)
+    window.addEventListener('blur', releasePressed)
+    document.addEventListener('visibilitychange', releasePressed)
+    document.addEventListener('keyup', onKeyUp, true)
+    return () => {
+      document.removeEventListener('click', handleUserInteraction, true)
+      document.removeEventListener('pointerdown', pressedTarget, true)
+      document.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('pointerup', releasePressed, true)
+      window.removeEventListener('pointercancel', onPointerCancel, true)
+      window.removeEventListener('blur', releasePressed)
+      document.removeEventListener('visibilitychange', releasePressed)
+      document.removeEventListener('keyup', onKeyUp, true)
+    }
   }, [])
 
   const challengeDifficulty = activeChallenge?.visit?.guardian?.difficulty ?? activeChallenge?.visit?.difficulty ?? challengeDraft?.guardianDifficulty ?? 'normal'

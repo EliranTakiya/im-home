@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { advanceVisit, calculateVisitScore, clearActiveVisit, resolvePendingTrap, saveActiveVisit, saveVisitResult } from './visitEngine.js'
 import { activatePerk, canRevealHiddenTraps, loadPerkStore, PERK_CATALOG, savePerkStore } from './perks.js'
 import { TRAP_TYPES } from './traps.js'
-import { audioManager } from './audioManager.js'
+import { audioManager, soundForVisitEvent } from './audioManager.js'
 import { EQUIPMENT_CATALOG, equipmentDetectsTrap, toolsForTrapEncounter } from './equipment.js'
 import { facingRotationDegrees } from './navigation.js'
 import { clearActiveChallenge, saveActiveChallenge } from './challenges/progress.js'
@@ -64,10 +64,10 @@ function DirectionPad({ disabled, facing, onMove }) {
   return <div className="visit-floating-controls">
     <div className="visit-control-heading"><span>תנועה</span><b>מבט {facingLabels[facing] ?? 'צפון'}</b></div>
     <div className="visit-direction-pad" role="group" aria-label="תנועת האורח">
-      <button disabled={disabled} onClick={() => onMove('forward')} aria-label="קדימה">↑<small>קדימה</small></button>
-      <button disabled={disabled} onClick={() => onMove('left')} aria-label="שמאלה">←<small>שמאלה</small></button>
-      <button disabled={disabled} onClick={() => onMove('backward')} aria-label="אחורה">↓<small>אחורה</small></button>
-      <button disabled={disabled} onClick={() => onMove('right')} aria-label="ימינה">→<small>ימינה</small></button>
+      <button data-sound="gameplay" disabled={disabled} onClick={() => onMove('forward')} aria-label="קדימה">↑<small>קדימה</small></button>
+      <button data-sound="gameplay" disabled={disabled} onClick={() => onMove('left')} aria-label="שמאלה">←<small>שמאלה</small></button>
+      <button data-sound="gameplay" disabled={disabled} onClick={() => onMove('backward')} aria-label="אחורה">↓<small>אחורה</small></button>
+      <button data-sound="gameplay" disabled={disabled} onClick={() => onMove('right')} aria-label="ימינה">→<small>ימינה</small></button>
     </div>
     <small className="visit-compass-hint">במפה: ↑ צפון · → מזרח · ↓ דרום · ← מערב</small>
     <small className="visit-control-hint">חצים / WASD · בחרו כיוון כדי לחקור את המתחם</small>
@@ -108,8 +108,8 @@ function TrapDecisionDialog({ trap, tools, actionKind, disabled, onResolve }) {
       <div className="trap-decision-content"><p id="trap-decision-description" className="trap-decision-description">{trap.description || 'האורח נתקל במלכודת במתחם.'}</p>
       {tool && <div className="decision-tool-card"><span className="decision-tool-icon" aria-hidden="true">{toolIcons[tool.id] ?? '🔧'}</span><div className="decision-tool-copy"><b>{EQUIPMENT_CATALOG[tool.id]?.name ?? tool.id}</b><span>{tool.usesRemaining} שימושים נותרו בביקור</span><small>{describeToolImpact(tool)}</small></div></div>}</div>
       <div className="trap-decision-actions">
-        {tool && <button className="decision-use-tool" autoFocus disabled={disabled} onClick={() => onResolve(true, tool.id)}><span>{toolIcons[tool.id] ?? '🔧'}</span>השתמש בכלי</button>}
-        <button className="decision-continue" autoFocus={!tool} disabled={disabled} onClick={() => onResolve(true)}>{tool ? 'המשך ללא כלי' : 'הפעל מלכודת'}</button>
+        {tool && <button data-sound="gameplay" className="decision-use-tool" autoFocus disabled={disabled} onClick={() => onResolve(true, tool.id)}><span>{toolIcons[tool.id] ?? '🔧'}</span>השתמש בכלי</button>}
+        <button data-sound="gameplay" className="decision-continue" autoFocus={!tool} disabled={disabled} onClick={() => onResolve(true)}>{tool ? 'המשך ללא כלי' : 'הפעל מלכודת'}</button>
         {!isAutomatic && <button className="decision-skip" disabled={disabled} onClick={() => onResolve(false)}>דלג על ההפעלה</button>}
       </div>
       {disabled && <small className="decision-processing" role="status">ההחלטה מתבצעת…</small>}
@@ -153,10 +153,21 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   const seenNewestEventRef = useRef(newestEventKey)
   const [highlightedEventKey, setHighlightedEventKey] = useState('')
   const visitRef = useRef(visit)
+  const previousSoundVisitRef = useRef(visit)
   const challengeResultRef = useRef(onChallengeResult)
   const decisionLockRef = useRef(null)
   const activatePerkRef = useRef(null)
   const terminal = visit.outcome !== 'active'
+  const performMove = useCallback((command) => {
+    const current = visitRef.current
+    const next = advanceVisit(activeCompound, current, command)
+    if (next === current) {
+      audioManager.playSound('blocked', `${current.id}:blocked-input:${current.guest.turns}:${command}:${globalThis.performance?.now?.() ?? Date.now()}`)
+      return
+    }
+    visitRef.current = next
+    setVisit(next)
+  }, [activeCompound])
   useEffect(() => {
     if (visit.outcome === 'active') return
     const outcomeKey = `${visit.id}:${visit.outcome}`
@@ -166,6 +177,25 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   }, [visit.id, visit.outcome])
 
   useEffect(() => { visitRef.current = visit }, [visit])
+  useEffect(() => {
+    const previous = previousSoundVisitRef.current
+    previousSoundVisitRef.current = visit
+    if (previous.id !== visit.id) return
+    const positionChanged = previous.guest.position.x !== visit.guest.position.x || previous.guest.position.y !== visit.guest.position.y
+    if (positionChanged) audioManager.playSound('movement', `${visit.id}:move:${visit.guest.turns}:${visit.guest.position.x}:${visit.guest.position.y}`)
+    const newEvents = visit.events.slice(previous.events.length)
+    for (const [index, entry] of newEvents.entries()) {
+      const sound = soundForVisitEvent(entry)
+      if (sound && sound !== 'victory') audioManager.playSound(sound, `${visit.id}:event:${previous.events.length + index}:${entry.type}`)
+    }
+    const oldPerkEvents = previous.perks?.events ?? []
+    const newPerkEvents = (visit.perks?.events ?? []).slice(oldPerkEvents.length)
+    for (const [index, entry] of newPerkEvents.entries()) {
+      if (entry.type !== 'perk-activated') continue
+      const sound = entry.role === 'owner' ? 'hostPerk' : 'guestPerk'
+      audioManager.playSound(sound, `${visit.id}:perk:${oldPerkEvents.length + index}:${entry.perkId}`)
+    }
+  }, [visit])
   useEffect(() => { challengeResultRef.current = onChallengeResult }, [onChallengeResult])
 
   useEffect(() => {
@@ -201,11 +231,11 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
       if (!command || (event.target instanceof HTMLElement && event.target.closest('input,textarea,select,[contenteditable="true"]'))) return
       if (visitRef.current.pendingAction) return
       event.preventDefault()
-      setVisit((current) => advanceVisit(activeCompound, current, command))
+      performMove(command)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [activeCompound, isActive])
+  }, [activeCompound, isActive, performMove])
 
   useEffect(() => {
     if (challengeHouse) {
@@ -274,7 +304,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   }
 
   function moveGuest(command) {
-    setVisit((current) => advanceVisit(activeCompound, current, command))
+    performMove(command)
   }
 
   function activateVisitPerk(role, perkId, trapId = null, options = {}) {
@@ -405,7 +435,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
           <div className="visit-hud-actions">
             {terminal
               ? <button className="visit-hud-step" onClick={onRestart}>התחילו ביקור חדש</button>
-              : <button className="visit-hud-step" disabled={Boolean(visit.pendingAction)} onClick={() => moveGuest('forward')}>התקדם צעד קדימה</button>}
+              : <button data-sound="gameplay" className="visit-hud-step" disabled={Boolean(visit.pendingAction)} onClick={() => moveGuest('forward')}>התקדם צעד קדימה</button>}
             <button className="visit-hud-inspector-button" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)}>נתוני ביקור ויכולות</button>
           </div>
           {nearbyTrapWarning && <div className="visit-perk-warning" role="status"><b>סכנה בקרבת מקום</b><span>Trap Warning מזהה מלכודת בטווח, בלי לחשוף את מיקומה.</span></div>}
@@ -460,7 +490,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
             const stepReady = remainingSteps <= Math.ceil(visit.stepBudget * (perk.effectConfig?.triggerRemainingRatio ?? 0.25))
             const active = visit.perks.active?.guest?.includes(perkId)
             const buttonDisabled = terminal || Boolean(visit.pendingAction) || uses >= (perk.maxActivationsPerVisit ?? 1) || perkId === 'extra-steps' && !stepReady
-            return <div className="visit-perk-row" key={perkId}><div><b>{perk.name}</b><small>{perk.description}</small></div>{perkId === 'extra-steps' && uses === 0 && <small>{stepReady ? 'מוכנה להפעלה' : `מופעלת כשיישארו ${Math.ceil(visit.stepBudget * 0.25)} צעדים`}</small>}{perkId === 'emergency-shield' && active && <small>המגן מוכן לפגיעה הבאה</small>}{perkId === 'trap-warning' && active && <small>סריקה פעילה</small>}<button disabled={buttonDisabled} onClick={() => activateVisitPerk('guest', perkId)}>{uses ? 'נוצלה' : perkId === 'extra-steps' && !stepReady ? 'ממתינה' : active ? 'פעילה' : 'הפעילו'}</button></div>
+            return <div className="visit-perk-row" key={perkId}><div><b>{perk.name}</b><small>{perk.description}</small></div>{perkId === 'extra-steps' && uses === 0 && <small>{stepReady ? 'מוכנה להפעלה' : `מופעלת כשיישארו ${Math.ceil(visit.stepBudget * 0.25)} צעדים`}</small>}{perkId === 'emergency-shield' && active && <small>המגן מוכן לפגיעה הבאה</small>}{perkId === 'trap-warning' && active && <small>סריקה פעילה</small>}<button data-sound="gameplay" disabled={buttonDisabled} onClick={() => activateVisitPerk('guest', perkId)}>{uses ? 'נוצלה' : perkId === 'extra-steps' && !stepReady ? 'ממתינה' : active ? 'פעילה' : 'הפעילו'}</button></div>
           })}
         </section>}
             {(challengeHouse || visit.ownerMode === 'human') && ownerSelectedPerks.length > 0 && <section className="visit-controls visit-host-perks guardian-perk-summary">
@@ -471,11 +501,11 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
                 const uses = visit.perks.activations?.owner?.[perkId] ?? 0
                 if (challengeHouse) return <div className="visit-perk-row" key={perkId}><div><b>{perk.name}</b><small>{perk.description}</small></div><span>{uses}/{perk.maxActivationsPerVisit} שימושים · ה־AI מחליט</span></div>
                 const unavailable = terminal || Boolean(visit.pendingAction) || uses >= perk.maxActivationsPerVisit
-                if (perkId === 'trap-map') return <div className="visit-perk-row" key={perkId}><div><b>{perk.name}</b><small>{perk.description}</small></div><button disabled={unavailable || ownerMapActive} onClick={() => activateVisitPerk('owner', perkId)}>{ownerMapActive ? 'פעילה' : uses ? 'נוצלה' : 'הפעילו'}</button></div>
-                if (perkId === 'trap-reinforcement') return <div className="visit-perk-row" key={perkId}><div><b>{perk.name}</b><small>{perk.description}</small></div><select aria-label="בחירת מלכודת לחיזוק" value={selectedHostTrapId} onChange={(event) => setHostTrapId(event.target.value)}>{hostTrapChoices.map((trap) => <option key={trap.id} value={trap.id}>{trap.name}</option>)}</select><button disabled={unavailable || !selectedHostTrapId} onClick={() => activateVisitPerk('owner', perkId, selectedHostTrapId)}>{uses ? 'נוצלה' : 'חזקו מלכודת'}</button></div>
+                if (perkId === 'trap-map') return <div className="visit-perk-row" key={perkId}><div><b>{perk.name}</b><small>{perk.description}</small></div><button data-sound="gameplay" disabled={unavailable || ownerMapActive} onClick={() => activateVisitPerk('owner', perkId)}>{ownerMapActive ? 'פעילה' : uses ? 'נוצלה' : 'הפעילו'}</button></div>
+                if (perkId === 'trap-reinforcement') return <div className="visit-perk-row" key={perkId}><div><b>{perk.name}</b><small>{perk.description}</small></div><select aria-label="בחירת מלכודת לחיזוק" value={selectedHostTrapId} onChange={(event) => setHostTrapId(event.target.value)}>{hostTrapChoices.map((trap) => <option key={trap.id} value={trap.id}>{trap.name}</option>)}</select><button data-sound="gameplay" disabled={unavailable || !selectedHostTrapId} onClick={() => activateVisitPerk('owner', perkId, selectedHostTrapId)}>{uses ? 'נוצלה' : 'חזקו מלכודת'}</button></div>
                 const cooldownUntil = visit.spectator?.cooldowns?.[perkId] ?? 0
                 const cooldownRemaining = Math.max(0, Math.ceil((cooldownUntil - clockNow) / 1000))
-                return <div className="visit-perk-row" key={perkId}><div><b>{perk.name}</b><small>{perk.description}</small></div><button disabled={unavailable || cooldownRemaining > 0 || (visit.spectator?.energy ?? 50) < perk.effectConfig.energyCost} onClick={() => activateVisitPerk('owner', perkId)}>{uses >= perk.maxActivationsPerVisit ? 'נוצלה' : cooldownRemaining ? `המתנה ${cooldownRemaining} שנ׳` : `הפעילו · ${perk.effectConfig.energyCost} אנרגיה`}</button></div>
+                return <div className="visit-perk-row" key={perkId}><div><b>{perk.name}</b><small>{perk.description}</small></div><button data-sound="gameplay" disabled={unavailable || cooldownRemaining > 0 || (visit.spectator?.energy ?? 50) < perk.effectConfig.energyCost} onClick={() => activateVisitPerk('owner', perkId)}>{uses >= perk.maxActivationsPerVisit ? 'נוצלה' : cooldownRemaining ? `המתנה ${cooldownRemaining} שנ׳` : `הפעילו · ${perk.effectConfig.energyCost} אנרגיה`}</button></div>
               })}
             </section>}
         
