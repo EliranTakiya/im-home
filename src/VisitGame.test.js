@@ -17,11 +17,14 @@ test('floating direction controls sit next to the map and expose current facing'
   assert.doesNotMatch(source, /visit-movement-tools/)
 })
 
-test('keyboard and button movement share commands and immediately stop automatic movement', () => {
+test('movement uses only explicit directional inputs and exposes no automatic path toward the hidden destination', () => {
   assert.match(source, /ArrowUp: 'forward'[\s\S]*?ArrowLeft: 'left'[\s\S]*?ArrowRight: 'right'/)
   assert.match(source, /onClick=\{\(\) => onMove\('backward'\)\}/)
-  assert.equal((source.match(/stopAutoMovement\(\)/g) ?? []).length >= 3, true)
-  assert.match(source, /function stopAutoMovement\(\) \{[\s\S]*?clearInterval\(autoTimerRef\.current\)/)
+  assert.match(source, /onClick=\{\(\) => moveGuest\('forward'\)\}/)
+  assert.doesNotMatch(source, /הליכה אוטומטית|autoTimerRef|toggleAutoMovement/)
+  assert.doesNotMatch(source, /advanceVisit\(activeCompound, current\)\)/)
+  assert.doesNotMatch(source, /visit\.target(?:\W|$)|<span>צעדים נותרו<\/span>/)
+  assert.match(source, /visit-hud-steps"><span>צעדים שבוצעו<\/span><b>\{guest\.stepsTaken\}<\/b>/)
 })
 
 test('control layout adapts for desktop, mobile, and short screens without covering the map', () => {
@@ -66,7 +69,7 @@ test('the trap decision uses a fixed, scroll-safe modal with its actions kept vi
 test('the game HUD keeps core status and turn controls beside the map', () => {
   assert.match(source, /className="visit-hud"/)
   assert.match(source, /visit-hud-step/)
-  assert.match(source, /visit-hud-auto-button/)
+  assert.doesNotMatch(source, /visit-hud-auto-button/)
   assert.match(source, /aria-expanded=\{equipmentOpen\}/)
   assert.match(source, /className="visit-hud-equipment-popover"/)
   assert.match(styles, /\.visit-hud\{display:grid/)
@@ -131,6 +134,12 @@ test('builder and visit use the same row-major coordinates and left-to-right map
     [84, 22, 62, 45],
   )
   assert.doesNotMatch(styles, /\.visit-map(?:-wrap)?\{[^}]*transform:/)
+})
+
+test('the Builder requires an owner-selected reachable destination before saving a house', () => {
+  assert.match(builderSource, /const validVisitDestination = Boolean\(mapTemplate\.destination && Number\.isFinite\(minimumVisitSteps\(compound, mapTemplate\.destination\)\.steps\)\)/)
+  assert.match(builderSource, /if \(!validVisitDestination\) \{ setNotice\('בחרו ושמרו יעד ביקור נגיש לפני שמירת המתחם\.'/)
+  assert.match(builderSource, /saveDisabled=\{!routeAnalysis\.reachable \|\| !validVisitDestination\}/)
 })
 
 test('visit map restores the original tactile wall and corridor textures while retaining distinct tile surfaces', () => {

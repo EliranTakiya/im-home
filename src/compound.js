@@ -45,6 +45,7 @@ export function createCompoundData(items, mapData = null) {
   const baseMap = createBaseMap(items.filter((item) => item.type === 'room').map((room) => ({ ...room })))
   const map = mapData ? {
     ...mapData,
+    ...(mapData.destination ? { destination: { ...mapData.destination } } : {}),
     rooms: baseMap.rooms,
     passages: mapData.passages.map((passage) => ({ ...passage })),
     entrances: (mapData.entrances ?? baseMap.entrances).map((point) => ({ ...point })),
@@ -126,7 +127,7 @@ function normalizeCompound(compound) {
     ? compound.map.passages : [...compound.map.passages, { id: 'upper-gallery', x: 0, y: crossPassage.y - 1, width, height: 1 }]
   const normalized = {
     version: COMPOUND_DATA_VERSION,
-    map: { ...compound.map, walls: (compound.map.walls ?? []).map((wall) => ({ ...wall })), rooms: compound.map.rooms.map((room) => ({ ...room })), passages: passages.map((passage) => ({ ...passage })), entrances: compound.map.entrances.map((point) => ({ ...point })), exits: compound.map.exits.map((point) => ({ ...point })) },
+    map: { ...compound.map, ...(compound.map.destination ? { destination: { ...compound.map.destination } } : {}), walls: (compound.map.walls ?? []).map((wall) => ({ ...wall })), rooms: compound.map.rooms.map((room) => ({ ...room })), passages: passages.map((passage) => ({ ...passage })), entrances: compound.map.entrances.map((point) => ({ ...point })), exits: compound.map.exits.map((point) => ({ ...point })) },
     items: compound.items.map((item) => item?.type === 'trap' ? normalizeTrapData(item) : item),
   }
   const editorItems = editorItemsFromCompound(normalized)
@@ -158,6 +159,7 @@ function upgradePersonalMap(compound) {
       walls: (compound.map.walls ?? []).map((wall) => ({ ...wall, x: wall.x + offsetX, y: wall.y + offsetY })),
       entrances: compound.map.entrances.map((point) => ({ ...point, x: point.x + offsetX, y: MAP_ROWS - 1 })),
       exits: compound.map.exits.map((point) => ({ ...point, x: point.x + offsetX, y: MAP_ROWS - 1 })),
+      ...(compound.map.destination ? { destination: { ...compound.map.destination, x: compound.map.destination.x + offsetX, y: compound.map.destination.y + offsetY } } : {}),
     },
     items: compound.items.map((item) => ({ ...item, x: item.x + offsetX, y: item.y + offsetY })),
   }

@@ -1,10 +1,13 @@
 import { getChallengeHouse } from './challenges/houses.js'
 import { createVisit } from './visitEngine.js'
 import { createGuardianState, GUARDIAN_DIFFICULTIES } from './guardianAI.js'
+import { selectRandomReachableDestination } from './navigation.js'
 
-export function createChallengeVisit(target, { id, difficulty, perkSelection = {}, equipment = null } = {}) {
+export function createChallengeVisit(target, { id, difficulty, perkSelection = {}, equipment = null, previousDestination = null, random = Math.random } = {}) {
   const house = getChallengeHouse(target?.houseId)
   if (!house || target?.visitType !== 'challenge' || target.mapSource !== 'challenge-catalog' || !target.compound || !GUARDIAN_DIFFICULTIES[difficulty]) return null
+  const destination = selectRandomReachableDestination(target.compound, { previousDestination, random })
+  if (!destination) return null
   const visit = createVisit(target.compound, {
     id,
     visitType: 'challenge',
@@ -13,7 +16,9 @@ export function createChallengeVisit(target, { id, difficulty, perkSelection = {
     ownerMode: 'ai',
     perkSelection,
     equipment,
+    destination,
   })
+  visit.houseVersion = house.version
   visit.guardian = createGuardianState(visit.id, difficulty)
   return visit
 }

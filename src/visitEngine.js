@@ -13,9 +13,10 @@ export function findPath(compound, visit, start, goal) {
   return findShortestPath(compound, start, goal, visit)
 }
 
-export function createVisit(compound, { id = globalThis.crypto?.randomUUID?.() ?? `visit-${Date.now()}`, startedAt = new Date().toISOString(), perkSelection = {}, equipment = null, visitType = 'regular', ownerMode = 'absent', mapSource = null, houseId = null } = {}) {
+export function createVisit(compound, { id = globalThis.crypto?.randomUUID?.() ?? `visit-${Date.now()}`, startedAt = new Date().toISOString(), perkSelection = {}, equipment = null, visitType = 'regular', ownerMode = 'absent', mapSource = null, houseId = null, destination = null } = {}) {
   if (!compound || compound.version !== 3 || !compound.map || !Array.isArray(compound.items)) throw new TypeError('A version 3 compound is required.')
-  const { entrance, goal, steps: minimumSteps } = minimumVisitSteps(compound)
+  const { entrance, goal, steps: minimumSteps } = minimumVisitSteps(compound, destination)
+  if (!Number.isFinite(minimumSteps)) throw new TypeError('A reachable, non-entrance destination is required.')
   const target = { ...goal }
   const normalizedVisitType = ['challenge', 'player-house'].includes(visitType) ? visitType : 'regular'
   let normalizedOwnerMode = 'absent'
@@ -25,7 +26,7 @@ export function createVisit(compound, { id = globalThis.crypto?.randomUUID?.() ?
   if (normalizedVisitType === 'challenge' && normalizedOwnerMode === 'ai') perks.ownerActor = 'guardian'
   const visit = {
     id, compoundVersion: compound.version, startedAt, gameplayTimer: createGameplayTimer(), stage: 'outbound', outcome: 'active', visitType: normalizedVisitType, mapSource: mapSource ?? (normalizedVisitType === 'challenge' ? 'challenge-catalog' : normalizedVisitType === 'player-house' ? 'player-house' : 'unspecified'), houseId: houseId ?? null, ownerMode: normalizedOwnerMode,
-    entrance, target, minimumSteps, stepBudget: calculateStepBudget(compound), stepWarnings: [],
+    entrance, target, minimumSteps, stepBudget: calculateStepBudget(compound, target), stepWarnings: [],
     guest: { id: `guest-${id}`, name: 'אורח', position: entrance, facing: 'north', status: 'מוכן', health: 100, damageTaken: 0, gasTurnsRemaining: 0, gasExposure: [], stunTurnsRemaining: 0, stepsTaken: 0, progress: 0, turns: 0 },
     trapStates: Object.fromEntries(compound.items.filter((item) => item.type === 'trap').map((trap) => [trap.id, { triggered: false, ignored: false, lockedTurnsRemaining: 0, requiresKey: false, gasTurnsRemaining: 0 }])),
     perks,
@@ -225,8 +226,8 @@ function advanceVisitState(compound, currentVisit, command = 'auto') {
   const visit = copy(currentVisit)
   const guest = visit.guest
   if (guest.facing === undefined) guest.facing = 'north'
-  visit.minimumSteps ??= minimumVisitSteps(compound).steps
-  visit.stepBudget ??= Math.max(calculateStepBudget(compound), guest.stepsTaken + Math.max(1, Math.ceil((visit.minimumSteps || 1) * 0.5)))
+  visit.minimumSteps ??= minimumVisitSteps(compound, visit.target).steps
+  visit.stepBudget ??= Math.max(calculateStepBudget(compound, visit.target), guest.stepsTaken + Math.max(1, Math.ceil((visit.minimumSteps || 1) * 0.5)))
   visit.stepWarnings ??= []
   if (guest.stepsTaken >= visit.stepBudget) {
     visit.outcome = 'stalled'
@@ -405,10 +406,11 @@ export function loadActiveVisit(storage = globalThis.localStorage) {
     if (record?.version !== 1 || record.visit?.outcome !== 'active' || !record.compound || record.compound.version !== 3) return null
     let session = record.visit
     if ((session.visitType && !['regular', 'player-house'].includes(session.visitType)) || session.mapSource === 'challenge-catalog') return null
-    const computedMinimum = minimumVisitSteps(record.compound).steps
+    const savedTarget = session.target && Number.isInteger(session.target.x) && Number.isInteger(session.target.y) ? session.target : null
+    const computedMinimum = minimumVisitSteps(record.compound, savedTarget).steps
     session.minimumSteps ??= session.plannedSteps ?? computedMinimum
     session.plannedSteps ??= session.minimumSteps
-    session.stepBudget ??= Math.max(calculateStepBudget(record.compound), (session.guest?.stepsTaken ?? 0) + Math.max(1, Math.ceil((session.minimumSteps || 1) * 0.5)))
+    session.stepBudget ??= Math.max(calculateStepBudget(record.compound, savedTarget), (session.guest?.stepsTaken ?? 0) + Math.max(1, Math.ceil((session.minimumSteps || 1) * 0.5)))
     session.stepWarnings ??= []
     session.guest.facing ??= 'north'
     session.ownerMode = session.ownerMode === 'human' && session.visitType !== 'player-house' ? 'human' : 'absent'

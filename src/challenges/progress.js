@@ -1,6 +1,7 @@
 import { CHALLENGE_HOUSES, getChallengeHouse } from './houses.js'
 import { calculateVisitScore } from '../visitEngine.js'
 import { elapsedGameplayMs, serializeVisitWithPausedTimer, resumeGameplayTimer } from '../gameTimer.js'
+import { isWalkableTile, minimumVisitSteps } from '../navigation.js'
 
 export const CHALLENGE_PROGRESS_KEY = 'im-home-challenge-progress-v1'
 export const ACTIVE_CHALLENGE_KEY = 'im-home-active-challenge-v1'
@@ -30,6 +31,13 @@ export function saveChallengeProgress(progress, storage = globalThis.localStorag
     storage?.setItem(CHALLENGE_PROGRESS_KEY, JSON.stringify(normalizeChallengeProgress(progress)))
     return Boolean(storage)
   } catch { return false }
+}
+
+export function rememberChallengeDestination(progressValue, houseId, destination) {
+  if (!getChallengeHouse(houseId) || !Number.isInteger(destination?.x) || !Number.isInteger(destination?.y)) return normalizeChallengeProgress(progressValue)
+  const progress = structuredClone(normalizeChallengeProgress(progressValue))
+  progress.houses[houseId] = { ...(progress.houses[houseId] ?? {}), lastDestination: { x: destination.x, y: destination.y } }
+  return progress
 }
 
 export function isChallengeHouseUnlocked(progressValue, houseId) {
@@ -151,8 +159,16 @@ export function loadActiveChallenge(storage = globalThis.localStorage) {
   try {
     const record = JSON.parse(storage?.getItem(ACTIVE_CHALLENGE_KEY) ?? 'null')
     const house = getChallengeHouse(record?.houseId)
-    if (record?.version !== 1 || !house || record.houseVersion !== house.version || record.visit?.outcome !== 'active' || record.compound?.version !== 3) return null
+    const houseVersion = Number(record?.houseVersion ?? 1)
+    if (record?.version !== 1 || !house || !Number.isInteger(houseVersion) || houseVersion < 1 || houseVersion > house.version || record.visit?.outcome !== 'active' || record.compound?.version !== 3) return null
     if ((record.visit.visitType && record.visit.visitType !== 'challenge') || (record.visit.mapSource && record.visit.mapSource !== 'challenge-catalog') || (record.visit.houseId && record.visit.houseId !== record.houseId)) return null
+    if (!record.visit.target || !isWalkableTile(record.compound, record.visit.target) || !Number.isFinite(minimumVisitSteps(record.compound, record.visit.target).steps)) return null
+    const minimumSteps = minimumVisitSteps(record.compound, record.visit.target).steps
+    if (!Number.isFinite(minimumSteps)) return null
+    record.visit.minimumSteps = minimumSteps
+    record.visit.plannedSteps = minimumSteps
+    record.visit.stepBudget ??= Math.max(1, Math.ceil(minimumSteps * 1.5))
+    record.visit.houseVersion = houseVersion
     record.visit.gameplayTimer ??= { elapsedMs: 0, runningSince: null }
     record.visit.spectator ??= { energy: 50, maxEnergy: 50, cooldowns: {}, blockedMovePending: false }
     record.visit.spectator.blockedMovePending ??= false
@@ -161,11 +177,12 @@ export function loadActiveChallenge(storage = globalThis.localStorage) {
   } catch { return null }
 }
 
-export function saveActiveChallenge({ houseId, compound, visit }, storage = globalThis.localStorage) {
+export function saveActiveChallenge({ houseId, houseVersion, compound, visit }, storage = globalThis.localStorage) {
   const house = getChallengeHouse(houseId)
   if (!house || !compound || !visit || visit.outcome !== 'active' || visit.visitType !== 'challenge' || visit.mapSource !== 'challenge-catalog' || visit.houseId !== houseId) return false
   try {
-    storage?.setItem(ACTIVE_CHALLENGE_KEY, JSON.stringify({ version: 1, houseId, houseVersion: house.version, compound: structuredClone(compound), visit: serializeVisitWithPausedTimer(visit), savedAt: new Date().toISOString() }))
+    const compatibleHouseVersion = Math.min(house.version, houseVersion ?? visit.houseVersion ?? house.version)
+    storage?.setItem(ACTIVE_CHALLENGE_KEY, JSON.stringify({ version: 1, houseId, houseVersion: compatibleHouseVersion, compound: structuredClone(compound), visit: serializeVisitWithPausedTimer(visit), savedAt: new Date().toISOString() }))
     return Boolean(storage)
   } catch { return false }
 }

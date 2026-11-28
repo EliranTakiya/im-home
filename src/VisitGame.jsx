@@ -24,7 +24,7 @@ function VisitMap({ compound, visit, decor = [], material = '', guardian = null,
   const rooms = compound.map.rooms
   const damageCount = visit.events.filter((event) => event.type === 'damage').length
   const equipmentCount = visit.events.filter((event) => event.type === 'equipment').length
-  return <div className={`visit-map-wrap ${material ? `visit-grain-${material}` : ''}`} aria-label="מפת הביקור">
+  return <div className={`visit-map-wrap ${material ? `visit-grain-${material}` : ''}`} aria-label="מפת הביקור" style={{ '--map-cols': columns, '--map-rows': rows, aspectRatio: `${columns} / ${rows}` }}>
     <div className="visit-map" style={{ '--map-cols': columns, '--map-rows': rows }}>
       {Array.from({ length: rows * columns }, (_, index) => {
         const x = index % columns
@@ -34,7 +34,6 @@ function VisitMap({ compound, visit, decor = [], material = '', guardian = null,
         const entrance = compound.map.entrances.some((point) => point.x === x && point.y === y)
         const exit = compound.map.exits.some((point) => point.x === x && point.y === y)
         const wall = !room && !passage && !entrance && !exit
-        const targetHere = visit.stage === 'outbound' && visit.target.x === x && visit.target.y === y
         const trap = traps.find((item) => item.x === x && item.y === y)
         const decoration = decor.find((item) => item.x === x && item.y === y)
         const discovered = trap && (trap.visibility !== 'hidden' || ownerView && canRevealHiddenTraps(visit, 'owner') || equipmentDetectsTrap(visit.equipment, trap, visit.guest.position))
@@ -43,7 +42,6 @@ function VisitMap({ compound, visit, decor = [], material = '', guardian = null,
         return <div key={`${x}-${y}`} className={`visit-tile ${wall ? 'tile-wall' : ''} ${room ? 'tile-room' : ''} ${passage ? 'tile-passage' : ''} ${entrance ? 'tile-entrance' : ''} ${gas ? 'tile-gas' : ''} ${gas && trap?.trapType === 'gas' && triggered ? 'tile-gas-active' : ''}`}>
           {room && x === room.x && y === room.y && <span className="visit-room-label">{room.label}</span>}
           {entrance && <span className="visit-entrance-label">כניסה</span>}
-          {targetHere && <span className="visit-target-label">יעד</span>}
           {decoration && <span className="visit-decor" title={decoration.label} aria-hidden="true">{decoration.glyph}</span>}
           {discovered && <span className={`visit-trap visit-trap-${trap.trapType} ${triggered ? 'visit-trap-triggered' : ''}`} title={TRAP_TYPES[trap.trapType]?.name}>{trapColors[trap.trapType]}</span>}
         </div>
@@ -71,7 +69,7 @@ function DirectionPad({ disabled, facing, onMove }) {
       <button disabled={disabled} onClick={() => onMove('right')} aria-label="ימינה">→<small>ימינה</small></button>
     </div>
     <small className="visit-compass-hint">במפה: ↑ צפון · → מזרח · ↓ דרום · ← מערב</small>
-    <small className="visit-control-hint">חצים / WASD · כל תנועה ידנית עוצרת את ההליכה האוטומטית</small>
+    <small className="visit-control-hint">חצים / WASD · בחרו כיוון כדי לחקור את המתחם</small>
   </div>
 }
 
@@ -138,7 +136,6 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
       perks: { ...perks, ownerActor: 'guardian', selections: { ...perks.selections, owner: perks.selections?.owner?.length ? perks.selections.owner : configuredPerks } },
     })
   })
-  const [auto, setAuto] = useState(false)
   const [decisionSubmittedFor, setDecisionSubmittedFor] = useState(null)
   const [equipmentOpen, setEquipmentOpen] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -155,16 +152,9 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   const [highlightedEventKey, setHighlightedEventKey] = useState('')
   const visitRef = useRef(visit)
   const challengeResultRef = useRef(onChallengeResult)
-  const autoTimerRef = useRef(null)
   const decisionLockRef = useRef(null)
   const activatePerkRef = useRef(null)
   const terminal = visit.outcome !== 'active'
-
-  function stopAutoMovement() {
-    if (autoTimerRef.current !== null) window.clearInterval(autoTimerRef.current)
-    autoTimerRef.current = null
-    setAuto(false)
-  }
 
   useEffect(() => { visitRef.current = visit }, [visit])
   useEffect(() => { challengeResultRef.current = onChallengeResult }, [onChallengeResult])
@@ -202,22 +192,11 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
       if (!command || (event.target instanceof HTMLElement && event.target.closest('input,textarea,select,[contenteditable="true"]'))) return
       if (visitRef.current.pendingAction) return
       event.preventDefault()
-      stopAutoMovement()
       setVisit((current) => advanceVisit(activeCompound, current, command))
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [activeCompound, isActive])
-
-  useEffect(() => {
-    if (!auto || !isActive || terminal || visit.pendingAction) return undefined
-    const timer = window.setInterval(() => setVisit((current) => advanceVisit(activeCompound, current)), 650)
-    autoTimerRef.current = timer
-    return () => {
-      window.clearInterval(timer)
-      if (autoTimerRef.current === timer) autoTimerRef.current = null
-    }
-  }, [auto, activeCompound, isActive, terminal, visit.pendingAction])
 
   useEffect(() => {
     if (challengeHouse) {
@@ -275,7 +254,6 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   const status = { active: visit.stage === 'outbound' ? 'בדרך ליעד' : 'בדרך ליציאה', completed: 'הביקור הושלם', dead: 'האורח הובס', stalled: 'המסלול נחסם' }[visit.outcome]
 
   function leaveVisit() {
-    stopAutoMovement()
     setEquipmentOpen(false)
     setDetailsOpen(false)
     const pausedVisit = pauseGameplayTimer(visit)
@@ -287,7 +265,6 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   }
 
   function moveGuest(command) {
-    stopAutoMovement()
     setVisit((current) => advanceVisit(activeCompound, current, command))
   }
 
@@ -378,13 +355,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
     if (decisionLockRef.current === decisionKey) return
     decisionLockRef.current = decisionKey
     setDecisionSubmittedFor(decisionKey)
-    stopAutoMovement()
     setVisit((current) => resolvePendingTrap(activeCompound, current, activate, toolId))
-  }
-
-  function toggleAutoMovement() {
-    if (auto) stopAutoMovement()
-    else setAuto(true)
   }
 
   function placeOwnerTrap() {
@@ -410,7 +381,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
         <div className="visit-hud" aria-label="מצב משחק">
           <div className={`visit-hud-item visit-hud-health ${latestDamage ? 'visit-hud-damaged' : ''}`}><span>חיים</span><b key={`health-${guest.health}-${guest.turns}`}>{guest.health}</b></div>
           <div className="visit-hud-item visit-hud-energy"><span>אנרגיה</span><b>{visit.spectator?.energy ?? 0}/{visit.spectator?.maxEnergy ?? 0}</b></div>
-          <div className="visit-hud-item visit-hud-steps"><span>צעדים נותרו</span><b>{Math.max(0, visit.stepBudget - guest.stepsTaken)}</b></div>
+          <div className="visit-hud-item visit-hud-steps"><span>צעדים שבוצעו</span><b>{guest.stepsTaken}</b></div>
           <div className="visit-hud-item visit-hud-time"><span>זמן משחק</span><b>{gameplayTime}</b></div>
           <div className="visit-hud-item visit-hud-score"><span>ניקוד</span><b key={score.total}>{score.total}</b></div>
         </div>
@@ -420,12 +391,12 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
           </div>
         </FloatingInspector>}
         <MapFirstLayout className="visit-map-stage" startRail={<div className="visit-action-rail">
-          <div className="visit-secondary-status"><span>נזק <b>{guest.damageTaken}</b></span><span>כיוון <b>{({ north: 'צפון', east: 'מזרח', south: 'דרום', west: 'מערב' })[guest.facing ?? 'north']}</b></span><span>תנועה <b>{auto ? 'אוטומטית' : 'ידנית'}</b></span><span>תפקיד <b>{visit.ownerMode === 'human' ? 'מארח' : 'אורח'}</b></span></div>
+          <div className="visit-secondary-status"><span>נזק <b>{guest.damageTaken}</b></span><span>כיוון <b>{({ north: 'צפון', east: 'מזרח', south: 'דרום', west: 'מערב' })[guest.facing ?? 'north']}</b></span><span>תנועה <b>ידנית</b></span><span>תפקיד <b>{visit.ownerMode === 'human' ? 'מארח' : 'אורח'}</b></span></div>
           <button className="visit-equipment-toggle" aria-expanded={equipmentOpen} onClick={() => setEquipmentOpen((open) => !open)}>ציוד · {availableToolCount}/{totalToolCount}</button>
           <div className="visit-hud-actions">
             {terminal
-              ? <button className="visit-hud-step" onClick={() => { stopAutoMovement(); onRestart() }}>התחילו ביקור חדש</button>
-              : <><button className="visit-hud-step" disabled={Boolean(visit.pendingAction)} onClick={() => setVisit((current) => advanceVisit(activeCompound, current))}>התקדם צעד</button><button className="visit-hud-auto-button" disabled={Boolean(visit.pendingAction)} aria-pressed={auto} onClick={toggleAutoMovement}>{auto ? 'עצור הליכה אוטומטית' : 'הליכה אוטומטית'}</button></>}
+              ? <button className="visit-hud-step" onClick={onRestart}>התחילו ביקור חדש</button>
+              : <button className="visit-hud-step" disabled={Boolean(visit.pendingAction)} onClick={() => moveGuest('forward')}>התקדם צעד קדימה</button>}
             <button className="visit-hud-inspector-button" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)}>נתוני ביקור ויכולות</button>
           </div>
           {nearbyTrapWarning && <div className="visit-perk-warning" role="status"><b>סכנה בקרבת מקום</b><span>Trap Warning מזהה מלכודת בטווח, בלי לחשוף את מיקומה.</span></div>}
@@ -452,7 +423,25 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
       </div>
       </section>
       {detailsOpen && <FloatingInspector title="נתוני ביקור ויכולות" eyebrow="מצב משחק" onClose={() => setDetailsOpen(false)} className="visit-details-inspector" footer={<ActionFooter className="visit-inspector-footer"><button type="button" onClick={() => setDetailsOpen(false)}>חזרה למשחק</button></ActionFooter>}><aside className="visit-side-panel">
-        <details className="visit-details"><summary>מצב והתקדמות</summary><section className="guest-card"><span className="visit-kicker">מצב האורח</span><h2>{guest.name}</h2><div className="guest-health"><span>נקודות חיים</span><b>{guest.health} / 100 {latestDamage && <em className="damage-pop">−{latestDamage.amount}</em>}</b></div><div className="health-track"><i style={{ width: `${guest.health}%` }} /></div>{guest.gasExposure?.length > 0 && <div className="gas-exposure">חשוף לגז · נותרו {guest.gasTurnsRemaining} תורות</div>}<div className="guest-state"><span>{guest.status || status}</span><b>תור {guest.turns}</b></div><div className="progress-copy"><span>התקדמות</span><b>{guest.progress}%</b></div><div className="visit-progress"><i style={{ width: `${guest.progress}%` }} /></div><div className="step-budget-copy"><span>מסלול מינימלי {visit.minimumSteps} · נוצלו {guest.stepsTaken}</span><b>נותרו {Math.max(0, visit.stepBudget - guest.stepsTaken)} צעדים</b></div></section></details>
+        <details className="visit-details">
+          <summary>מצב והתקדמות</summary>
+          <section className="guest-card">
+            <span className="visit-kicker">מצב האורח</span>
+            <h2>{guest.name}</h2>
+            <div className="guest-health"><span>נקודות חיים</span><b>{guest.health} / 100 {latestDamage && <em className="damage-pop">−{latestDamage.amount}</em>}</b></div>
+            <div className="health-track"><i style={{ width: `${guest.health}%` }} /></div>
+            {guest.gasExposure?.length > 0 && <div className="gas-exposure">חשוף לגז · נותרו {guest.gasTurnsRemaining} תורות</div>}
+            <div className="guest-state"><span>{guest.status || status}</span><b>תור {guest.turns}</b></div>
+            {visit.outcome !== 'active' && <>
+              <div className="progress-copy"><span>התקדמות</span><b>{guest.progress}%</b></div>
+              <div className="visit-progress"><i style={{ width: `${guest.progress}%` }} /></div>
+            </>}
+            <div className="step-budget-copy">
+              <span>צעדים שבוצעו: {guest.stepsTaken}</span>
+              {visit.outcome !== 'active' && <b>מכסת צעדים: {visit.stepBudget}</b>}
+            </div>
+          </section>
+        </details>
         {guestSelectedPerks.length > 0 && <section className="visit-guest-perks"><div className="visit-perk-panel-heading"><span className="visit-kicker">יכולות האורח</span><b>{guestSelectedPerks.length} נבחרו</b></div>
           {guestSelectedPerks.map((perkId) => {
             const perk = PERK_CATALOG.find((item) => item.id === perkId)

@@ -6,7 +6,7 @@ import './ChallengeHouses.css'
 const MEDALS = { gold: 'זהב', silver: 'כסף', bronze: 'ארד' }
 function HousePreview({ house }) {
   const { map, theme } = house
-  return <div className={`challenge-preview challenge-grain-${theme.grain}`} style={{ '--house-wall': theme.wall, '--house-room': theme.room, '--house-corridor': theme.corridor, '--house-floor': theme.floor, '--house-frame': theme.frame, '--house-lamp': theme.lamp, '--house-accent': theme.accent }} aria-label={`תצוגה מקדימה: ${house.title}`} role="img">
+  return <div className={`challenge-preview challenge-grain-${theme.grain}`} style={{ '--house-wall': theme.wall, '--house-room': theme.room, '--house-corridor': theme.corridor, '--house-floor': theme.floor, '--house-frame': theme.frame, '--house-lamp': theme.lamp, '--house-accent': theme.accent, '--preview-cols': map.width, '--preview-rows': map.height, aspectRatio: `${map.width} / ${map.height}` }} aria-label={`תצוגה מקדימה: ${house.title}`} role="img">
     {Array.from({ length: map.width * map.height }, (_, index) => {
       const x = index % map.width
       const y = Math.floor(index / map.width)

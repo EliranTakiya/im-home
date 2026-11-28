@@ -14,7 +14,7 @@ import { createVisitEquipment, loadEquipmentStore } from './equipment.js'
 import { createVisit, loadActiveVisit, saveActiveVisit } from './visitEngine.js'
 import { createChallengeVisit } from './challengeVisit.js'
 import { CHALLENGE_HOUSES, getChallengeHouse } from './challenges/houses.js'
-import { clearActiveChallenge, loadActiveChallenge, loadChallengeProgress, recordChallengeAttempt, saveActiveChallenge, saveChallengeProgress } from './challenges/progress.js'
+import { clearActiveChallenge, loadActiveChallenge, loadChallengeProgress, recordChallengeAttempt, rememberChallengeDestination, saveActiveChallenge, saveChallengeProgress } from './challenges/progress.js'
 import { selectChallengeVisitTarget } from './visitSelection.js'
 import { loadPerkStore, savePerkStore, syncGuestChallengePerkRewards } from './perks.js'
 import './App.css'
@@ -138,10 +138,13 @@ function App() {
   function startChallengeWithEquipment() {
     if (!challengeDraft) return
     if (challengeDraft.visitType !== 'challenge' || challengeDraft.mapSource !== 'challenge-catalog' || !getChallengeHouse(challengeDraft.houseId)) return
-    const session = createChallengeVisit(challengeDraft, { id: challengeDraft.id, difficulty: challengeDraft.guardianDifficulty, perkSelection: challengeDraft.perkSelection ?? {}, equipment: createVisitEquipment(loadEquipmentStore(), challengeDraft.selectedToolIds ?? []) })
+    const session = createChallengeVisit(challengeDraft, { id: challengeDraft.id, difficulty: challengeDraft.guardianDifficulty, perkSelection: challengeDraft.perkSelection ?? {}, equipment: createVisitEquipment(loadEquipmentStore(), challengeDraft.selectedToolIds ?? []), previousDestination: challengeProgress.houses[challengeDraft.houseId]?.lastDestination })
     if (!session) return
     const active = { version: 1, houseId: challengeDraft.houseId, houseVersion: getChallengeHouse(challengeDraft.houseId).version, compound: challengeDraft.compound, visit: session }
     if (!saveActiveChallenge(active)) return
+    const nextProgress = rememberChallengeDestination(challengeProgress, challengeDraft.houseId, session.target)
+    saveChallengeProgress(nextProgress)
+    setChallengeProgress(nextProgress)
     setActiveChallenge(active)
     setChallengeDraft(null)
     setScreen('challenge-visit')

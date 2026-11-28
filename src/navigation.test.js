@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { STARTER_ITEMS, createCompoundData } from './compound.js'
-import { analyzeCompoundPaths, calculateStepBudget, facingRotationDegrees, findShortestPath, isWalkableTile, minimumVisitSteps, stepTarget } from './navigation.js'
+import { analyzeCompoundPaths, calculateStepBudget, facingRotationDegrees, findShortestPath, isWalkableTile, listReachableDestinationCandidates, minimumVisitSteps, selectRandomReachableDestination, stepTarget } from './navigation.js'
 
 test('starter compound has several legal routes, useful junctions, and a data-derived round-trip step budget', () => {
   const compound = createCompoundData(STARTER_ITEMS)
@@ -65,4 +65,18 @@ test('minimum route includes the return trip from the selected goal to the entra
     { x: route.returning.at(-1).x, y: route.returning.at(-1).y },
     { x: route.entrance.x, y: route.entrance.y },
   )
+})
+
+test('destination candidates are reachable, exclude the entrance and traps, and support repeat avoidance', () => {
+  const compound = createCompoundData(STARTER_ITEMS)
+  const entrance = compound.map.entrances[0]
+  const candidates = listReachableDestinationCandidates(compound, entrance)
+  assert.ok(candidates.length > 1)
+  assert.ok(candidates.every(({ point }) => isWalkableTile(compound, point)))
+  assert.ok(candidates.every(({ point }) => point.x !== entrance.x || point.y !== entrance.y))
+  assert.ok(candidates.every(({ point }) => !compound.items.some((item) => item.type === 'trap' && item.x === point.x && item.y === point.y)))
+  const previous = candidates[0].point
+  assert.deepEqual(selectRandomReachableDestination(compound, { previousDestination: previous, random: () => 0 }), candidates[1].point)
+  const target = candidates.at(-1).point
+  assert.equal(minimumVisitSteps(compound, target).steps, candidates.at(-1).steps)
 })

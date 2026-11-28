@@ -95,6 +95,8 @@ function distancesFrom(compound, start, visit = null) {
 }
 
 export function selectCompoundTarget(compound, entrance = entranceOf(compound)) {
+  const configuredDestination = compound.map.destination
+  if (configuredDestination) return { ...configuredDestination }
   const rooms = compound.map.rooms ?? []
   const distances = distancesFrom(compound, entrance)
   let farthest = null
@@ -102,24 +104,50 @@ export function selectCompoundTarget(compound, entrance = entranceOf(compound)) 
     for (let y = room.y; y < room.y + room.h; y += 1) for (let x = room.x; x < room.x + room.w; x += 1) {
       const point = { x, y }
       const distance = distances.get(pointKey(point)) ?? -1
-      if (distance > 0 && (!farthest || distance > farthest.distance)) farthest = { point, distance }
+      const trapTile = compound.items.some((item) => item.type === 'trap' && item.x === x && item.y === y)
+      if (!trapTile && distance > 0 && (!farthest || distance > farthest.distance)) farthest = { point, distance }
     }
   }
   return farthest?.point ?? entrance
 }
 
-export function minimumVisitSteps(compound) {
+export function listReachableDestinationCandidates(compound, entrance = entranceOf(compound)) {
+  const exit = exitOf(compound)
+  const traps = new Set(compound.items.filter((item) => item.type === 'trap').map((item) => pointKey(item)))
+  const candidates = []
+  for (let y = 0; y < (compound.map.height ?? MAP_ROWS); y += 1) for (let x = 0; x < (compound.map.width ?? MAP_COLS); x += 1) {
+    const point = { x, y }
+    if (pointKey(point) === pointKey(entrance) || traps.has(pointKey(point)) || !isWalkableTile(compound, point)) continue
+    const outbound = findShortestPath(compound, entrance, point)
+    const returning = findShortestPath(compound, point, exit)
+    if (outbound.length && returning.length) candidates.push({ point, steps: outbound.length - 1 + returning.length - 1 })
+  }
+  return candidates
+}
+
+export function selectRandomReachableDestination(compound, { entrance = entranceOf(compound), previousDestination = null, random = Math.random } = {}) {
+  const candidates = listReachableDestinationCandidates(compound, entrance)
+  const alternatives = previousDestination ? candidates.filter(({ point }) => pointKey(point) !== pointKey(previousDestination)) : candidates
+  const pool = alternatives.length ? alternatives : candidates
+  if (!pool.length) return null
+  const randomValue = Number(random())
+  const index = Math.min(pool.length - 1, Math.max(0, Math.floor((Number.isFinite(randomValue) ? randomValue : 0) * pool.length)))
+  return { ...pool[index].point }
+}
+
+export function minimumVisitSteps(compound, destination = null) {
   const entrance = entranceOf(compound)
-  const goal = selectCompoundTarget(compound, entrance)
+  const goal = destination ? { ...destination } : selectCompoundTarget(compound, entrance)
   if ((compound.map.rooms ?? []).length > 0 && pointKey(goal) === pointKey(entrance)) return { entrance, goal, outbound: [], returning: [], steps: Infinity }
+  if (!isWalkableTile(compound, goal) || compound.items.some((item) => item.type === 'trap' && item.x === goal.x && item.y === goal.y)) return { entrance, goal, outbound: [], returning: [], steps: Infinity }
   const outbound = findShortestPath(compound, entrance, goal)
   const returning = findShortestPath(compound, goal, exitOf(compound))
   if (!outbound.length || !returning.length) return { entrance, goal, outbound: [], returning: [], steps: Infinity }
   return { entrance, goal, outbound, returning, steps: outbound.length - 1 + returning.length - 1 }
 }
 
-export function calculateStepBudget(compound) {
-  const minimum = minimumVisitSteps(compound).steps
+export function calculateStepBudget(compound, destination = null) {
+  const minimum = minimumVisitSteps(compound, destination).steps
   return Number.isFinite(minimum) ? Math.ceil(minimum * VISIT_STEP_MULTIPLIER) : 0
 }
 
