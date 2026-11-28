@@ -4,6 +4,7 @@ import { STARTER_ITEMS } from './compound.js'
 import { createLegacyCompoundFixture } from './legacyCompoundFixture.js'
 import { createTrapData } from './traps.js'
 import { ACTIVE_VISIT_KEY, advanceVisit, calculateVisitScore, clearActiveVisit, createVisit, findPath, loadActiveVisit, loadVisitResults, resolvePendingTrap, saveActiveVisit, saveVisitResult, VISIT_RESULTS_KEY } from './visitEngine.js'
+import { relocatePersonalEntrance } from './navigation.js'
 
 function compoundWithTrap(type, patch = {}) {
   const trap = { id: 'trap-test', type: 'trap', x: 5, y: 6, w: 1, h: 1, ...createTrapData(type), ...patch }
@@ -27,6 +28,29 @@ test('visitor reaches the farthest room and returns to the entrance', () => {
   assert.equal(result.guest.position.x, visit.entrance.x)
   assert.equal(result.guest.position.y, visit.entrance.y)
   assert.equal(result.guest.progress, 100)
+})
+
+test('custom personal entrance is saved with an active visit and victory requires returning to it', () => {
+  const original = createLegacyCompoundFixture(STARTER_ITEMS)
+  const compound = relocatePersonalEntrance(original, { x: 0, y: 4 }).compound
+  const visit = createVisit(compound, { id: 'custom-entrance-round-trip', visitType: 'regular' })
+  assert.deepEqual(visit.entrance, { id: 'main-entrance', x: 0, y: 4, side: 'west' })
+  assert.deepEqual(visit.guest.position, visit.entrance)
+  const values = new Map()
+  const storage = { getItem: (name) => values.get(name) ?? null, setItem: (name, value) => values.set(name, value), removeItem: (name) => values.delete(name) }
+  assert.equal(saveActiveVisit(compound, visit, storage), true)
+  const restored = loadActiveVisit(storage)
+  assert.deepEqual(restored.session.entrance, visit.entrance)
+  assert.deepEqual(restored.compound.map.entrances[0], visit.entrance)
+
+  const atDestination = structuredClone(restored.session)
+  atDestination.guest.position = { ...atDestination.target }
+  const found = advanceVisit(restored.compound, atDestination, 'auto')
+  assert.equal(found.stage, 'returning')
+  assert.equal(found.outcome, 'active')
+  found.guest.position = { ...found.entrance }
+  const returned = advanceVisit(restored.compound, found, 'auto')
+  assert.equal(returned.outcome, 'completed')
 })
 
 test('pathfinding obeys map edges and reroutes around a locked door', () => {

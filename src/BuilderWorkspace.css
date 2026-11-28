@@ -185,6 +185,16 @@
 .builder-layout.ih-map-first-layout .compound-grid .corridor-mark,.builder-layout.ih-map-first-layout .compound-grid .entrance-mark{font-size:clamp(8px,calc(var(--map-cell-size) * .25),12px)}
 .builder-layout.ih-map-first-layout .compound-grid .trap-hidden-tag{font-size:clamp(6px,calc(var(--map-cell-size) * .18),10px)}
 
+/* The entrance break follows the selected perimeter tile instead of a fixed bottom-center gap. */
+.builder-layout.ih-map-first-layout .compound-grid::after{content:'';position:absolute;z-index:3;pointer-events:none;height:3px;inset-block-end:0;inset-inline:0;background:#928260}
+.builder-layout.ih-map-first-layout .compound-grid .perimeter-opening{position:absolute;z-index:6;display:block;background:#25271f;pointer-events:none}
+.builder-layout.ih-map-first-layout .compound-grid .perimeter-opening-north,.builder-layout.ih-map-first-layout .compound-grid .perimeter-opening-south{left:var(--opening-x);width:var(--opening-width);height:calc(var(--opening-depth) * 2)}
+.builder-layout.ih-map-first-layout .compound-grid .perimeter-opening-north{top:calc(0px - var(--opening-depth))}
+.builder-layout.ih-map-first-layout .compound-grid .perimeter-opening-south{bottom:calc(0px - var(--opening-depth))}
+.builder-layout.ih-map-first-layout .compound-grid .perimeter-opening-east,.builder-layout.ih-map-first-layout .compound-grid .perimeter-opening-west{top:var(--opening-y);height:var(--opening-height);width:calc(var(--opening-depth) * 2)}
+.builder-layout.ih-map-first-layout .compound-grid .perimeter-opening-west{left:calc(0px - var(--opening-depth))}
+.builder-layout.ih-map-first-layout .compound-grid .perimeter-opening-east{right:calc(0px - var(--opening-depth))}
+
 /* Touch-first landscape uses a measured three-zone workspace across phone and tablet viewports. */
 @media (orientation:landscape) and (pointer:coarse) and (hover:none){
   .builder-screen{height:100vh;height:100dvh;min-height:0;box-sizing:border-box;overflow:hidden;padding-inline-start:max(8px,env(safe-area-inset-right));padding-inline-end:max(8px,env(safe-area-inset-left));padding-block-start:env(safe-area-inset-top);padding-block-end:env(safe-area-inset-bottom)}

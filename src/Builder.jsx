@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ROOM_COST, calculateBuildBudget, changeTrapType, createCompoundData, loadCompound, loadSavedItems, moveItem, placePassageTile, placeRoom, placeTrap, removeItem, removePassageTile, saveCompound as saveCompoundData, spentBudget, toggleTrapVisibility as toggleTrapVisibilityInItems, updateTrapSettings } from './compound.js'
+import { ROOM_COST, calculateBuildBudget, changeTrapType, createCompoundData, entranceSide, loadCompound, loadSavedItems, moveItem, placePassageTile, placeRoom, placeTrap, removeItem, removePassageTile, saveCompound as saveCompoundData, spentBudget, toggleTrapVisibility as toggleTrapVisibilityInItems, updateTrapSettings } from './compound.js'
 import { calculateTrapPrice, DEFAULT_TRAP_TYPE, TRAP_TYPES, TRAP_TYPE_LIST } from './traps.js'
-import { analyzeCompoundPaths, isWalkableTile, minimumVisitSteps } from './navigation.js'
+import { analyzeCompoundPaths, isWalkableTile, minimumVisitSteps, relocatePersonalEntrance } from './navigation.js'
 import { BUILDER_MAP_METRICS, LANDSCAPE_BUILDER_MAP_METRICS, calculateBuilderMapGeometry } from './builderMapSizing.js'
 import { ActionFooter, FloatingInspector, MapFirstLayout, MessageLayer, WorkspaceFrame } from './GameShell.jsx'
 import './Builder.css'
@@ -19,7 +19,7 @@ function BuilderBudget({ budget, remaining, spent, compact = false }) {
   </div>
 }
 
-function CompoundMap({ items, passages, map, tool, moveId, onCellClick, onItemClick, entranceLabelLeft }) {
+function CompoundMap({ items, passages, map, tool, moveId, onCellClick, onItemClick, openingStyle }) {
   const columns = map.width
   const rows = map.height
   const cells = useMemo(() => Array.from({ length: rows * columns }, (_, index) => {
@@ -33,15 +33,23 @@ function CompoundMap({ items, passages, map, tool, moveId, onCellClick, onItemCl
     return { x, y, item, entrance, destination, corridor, gasZone }
   }), [items, passages, columns, rows, map.entrances, map.destination])
 
-  return <div className={`map-frame ${tool ? `tool-${tool}` : ''} ${moveId ? 'move-mode' : ''}`} style={{ '--cols': columns, '--rows': rows, '--entrance-label-left': `${entranceLabelLeft}px` }}>
+  const entrance = map.entrances[0]
+  const side = entrance?.side ?? entranceSide(entrance, columns, rows)
+  const sideLabel = { north: 'צפון', east: 'מזרח', south: 'דרום', west: 'מערב' }[side] ?? side
+  const cellSize = Number.parseFloat(openingStyle['--map-cell-size']) || 0
+  const gap = Number.parseFloat(openingStyle['--map-cell-gap']) || 0
+  const padding = Number.parseFloat(openingStyle['--map-grid-padding']) || 0
+  const border = Number.parseFloat(openingStyle['--map-grid-border']) || 0
+  const openingStyleForCell = { '--opening-x': `${padding + border + entrance.x * (cellSize + gap)}px`, '--opening-y': `${padding + border + entrance.y * (cellSize + gap)}px`, '--opening-width': `${cellSize + (entrance.x < columns - 1 ? gap : 0)}px`, '--opening-height': `${cellSize + (entrance.y < rows - 1 ? gap : 0)}px`, '--opening-depth': `${padding + border + 3}px` }
+  return <div className={`map-frame ${tool ? `tool-${tool}` : ''} ${moveId ? 'move-mode' : ''} entrance-side-${side}`} style={{ '--cols': columns, '--rows': rows }}>
     <div className="map-coordinates map-coordinates-top">{Array.from({ length: columns }, (_, i) => <span key={i}>{String.fromCharCode(65 + i)}</span>)}</div>
     <div className="map-with-rows"><div className="map-coordinates map-coordinates-side">{Array.from({ length: rows }, (_, i) => <span key={i}>{String(i + 1).padStart(2, '0')}</span>)}</div>
-      <div className="compound-grid" style={{ '--cols': columns, '--rows': rows }}>
+      <div className="compound-grid" style={{ '--cols': columns, '--rows': rows, ...openingStyle }}>
         {cells.map(({ x, y, item, entrance, destination, corridor, gasZone }) => <button
           key={`${x}-${y}`}
           className={`map-cell ${item ? `cell-${item.type}` : ''} ${item?.type === 'trap' ? `trap-kind-${item.trapType}` : ''} ${item?.type === 'trap' && item.visibility === 'hidden' ? 'cell-trap-hidden' : ''} ${gasZone ? 'cell-gas-zone' : ''} ${corridor ? 'cell-corridor' : ''} ${entrance ? 'cell-entrance' : ''} ${destination ? 'cell-destination' : ''} ${moveId && item?.id === moveId ? 'cell-selected' : ''} ${!item && !corridor && !entrance && !gasZone ? 'cell-wall' : ''}`}
           aria-label={item ? `${item.name || item.label || 'מלכודת'}${item.type === 'trap' ? item.visibility === 'hidden' ? ', נסתרת' : ', גלויה' : ''}, ${String.fromCharCode(65 + x)}${y + 1}` : gasZone ? 'אזור השפעה של מלכודת גז' : entrance ? 'כניסה ראשית' : corridor ? 'מסדרון, משבצת פנויה' : 'שטח פנוי לבנייה'}
-          onClick={() => tool === 'destination' ? onCellClick(x, y) : item ? onItemClick(item) : onCellClick(x, y)}
+          onClick={() => tool === 'destination' || tool === 'entrance' ? onCellClick(x, y) : item ? onItemClick(item) : onCellClick(x, y)}
           type="button"
         >{item?.type === 'room' && x === item.x && y === item.y && <span className="room-name">{item.label}</span>}
           {item?.type === 'trap' && <><span className="trap-mark" aria-hidden="true">{TRAP_TYPES[item.trapType]?.glyph || '⌁'}</span>{item.visibility === 'hidden' && <span className="trap-hidden-tag">נסתרת</span>}</>}
@@ -49,9 +57,10 @@ function CompoundMap({ items, passages, map, tool, moveId, onCellClick, onItemCl
           {destination && <span className="destination-mark" aria-label="יעד הביקור לבעל המתחם">יעד</span>}
           {corridor && !item && x === 0 && <span className="corridor-mark">מסדרון</span>}
         </button>)}
+        <span className={`perimeter-opening perimeter-opening-${side}`} aria-hidden="true" style={openingStyleForCell} />
       </div>
     </div>
-    <div className="entrance-note"><span className="entrance-arrow">↑</span> כניסה ראשית · מעבר פתוח</div>
+    <div className="entrance-note"><span className="entrance-arrow">↕</span> כניסה ראשית · {sideLabel}</div>
   </div>
 }
 
@@ -69,6 +78,9 @@ function BuilderToolbar({ tool, setTool, moveId, setMoveId, selectedItem, select
     </button>
     <button className={`build-option ${tool === 'destination' ? 'option-active' : ''}`} onClick={() => { setTool(tool === 'destination' ? null : 'destination'); setMoveId(null) }}>
       <span className="option-icon">⌖</span><span className="option-copy"><b>בחירת יעד ביקור</b><small>בחרו משבצת נגישה שאינה הכניסה או מלכודת</small></span><strong>בעלים</strong>
+    </button>
+    <button className={`build-option ${tool === 'entrance' ? 'option-active' : ''}`} onClick={() => { setTool(tool === 'entrance' ? null : 'entrance'); setMoveId(null) }}>
+      <span className="option-icon">⇥</span><span className="option-copy"><b>מיקום הכניסה</b><small>בחרו משבצת פנויה באחד מצדי המתחם</small></span><strong>כניסה</strong>
     </button>
     <button className={`build-option ${tool === 'trap' ? 'option-active' : ''}`} onClick={() => { setTool(tool === 'trap' ? null : 'trap'); setMoveId(null) }}>
       <span className={`option-icon trap-option-icon trap-kind-${selectedDefinition.id}`}>{selectedDefinition.glyph}</span><span className="option-copy"><b>הוספת מלכודת</b><small>{selectedDefinition.name}</small></span><strong>{calculateTrapPrice({ trapType: selectedDefinition.id, effect: selectedDefinition.defaultEffect })}<small> מטבעות</small></strong>
@@ -184,6 +196,17 @@ export default function Builder({ onHome }) {
   }
 
   function handleCellClick(x, y) {
+    if (tool === 'entrance') {
+      const result = relocatePersonalEntrance(compound, { x, y })
+      if (result.error) {
+        setNotice(result.error === 'invalid' ? 'יש לבחור משבצת על מסגרת המתחם.' : result.error === 'occupied' ? 'אי אפשר למקם כניסה על חדר, מלכודת או קיר.' : 'אין מסלול נגיש מהכניסה החדשה אל תוך המתחם.')
+        return
+      }
+      setMapTemplate(result.compound.map)
+      setTool(null)
+      setNotice(`הכניסה הועברה למשבצת ${String.fromCharCode(65 + x)}${String(y + 1).padStart(2, '0')} בצד ${result.compound.map.entrances[0].side}.`)
+      return
+    }
     if (tool === 'destination') {
       const point = { x, y }
       const entrance = compound.map.entrances[0]
@@ -300,8 +323,8 @@ export default function Builder({ onHome }) {
     <section className="builder-heading"><div><span className="builder-kicker">המתחם שלך / עריכה</span><h1>בונים את <em>הבית.</em></h1><p>תכננו את המרחב, השאירו מעבר פתוח, והגנו על מה שחשוב.</p></div><BuilderBudget budget={budget} remaining={remaining} spent={spent} /></section>
     <WorkspaceFrame className="builder-workspace" inspector={inspector}>
       <MapFirstLayout className={`builder-layout ${toolbarOpen && !selectedItem ? 'tools-open' : ''}`} startRail={utilityRail} endRail={toolbarOpen ? selectedItem ? <div className="builder-tool-rail-placeholder" aria-label="הגדרות הפריט נפתחו בחלונית" /> : toolbar : null} map={<div className="builder-map-stack"><div className="map-panel"><div className="map-panel-head"><div><span className="map-kicker">מבט על · אזור מגורים</span><h2>מתחם 01 <i /> <small>הגבעה הצפונית</small></h2></div><MapLegend className="map-heading-legend" /><span className="map-scale">{mapTemplate.width} × {mapTemplate.height}</span></div>
-          <div className="map-instruction">{moveId && moveId !== 'choose' ? 'בחרו משבצת פנויה להעברת הפריט' : tool === 'room' ? 'בחרו את הפינה השמאלית העליונה של החדר' : tool === 'passage' ? 'בחרו משבצת קיר כדי להוסיף מקטע מסדרון' : tool === 'destination' ? 'בחרו יעד נגיש בחדר או במסדרון; הסימון גלוי לבעלים בעורך בלבד' : tool === 'trap' ? 'בחרו משבצת בחדר או במסדרון' : moveId === 'choose' ? 'בחרו פריט במפה כדי להזיז אותו' : 'בחרו כלי בנייה או פריט במפה לעריכה'}</div>
-          <div className="map-fit-viewport" ref={mapViewportRef} style={mapFitStyle}><CompoundMap items={items} passages={passages} map={compound.map} tool={tool} moveId={moveId && moveId !== 'choose' ? moveId : null} onCellClick={handleCellClick} onItemClick={handleItemClick} entranceLabelLeft={mapMetrics.gridPadding + mapMetrics.gridBorder + compound.map.entrances[0].x * (mapGeometry.cellWidth + mapMetrics.cellGap) + mapGeometry.cellWidth / 2} /></div>
+          <div className="map-instruction">{moveId && moveId !== 'choose' ? 'בחרו משבצת פנויה להעברת הפריט' : tool === 'room' ? 'בחרו את הפינה השמאלית העליונה של החדר' : tool === 'passage' ? 'בחרו משבצת קיר כדי להוסיף מקטע מסדרון' : tool === 'destination' ? 'בחרו יעד נגיש בחדר או במסדרון; הסימון גלוי לבעלים בעורך בלבד' : tool === 'entrance' ? 'בחרו משבצת פנויה על אחת מארבע צלעות המתחם' : tool === 'trap' ? 'בחרו משבצת בחדר או במסדרון' : moveId === 'choose' ? 'בחרו פריט במפה כדי להזיז אותו' : 'בחרו כלי בנייה או פריט במפה לעריכה'}</div>
+          <div className="map-fit-viewport" ref={mapViewportRef} style={mapFitStyle}><CompoundMap items={items} passages={passages} map={compound.map} tool={tool} moveId={moveId && moveId !== 'choose' ? moveId : null} onCellClick={handleCellClick} onItemClick={handleItemClick} openingStyle={mapFitStyle} /></div>
           <div className="map-panel-foot"><span>כניסה אחת נשארת פתוחה בכל עת</span></div>
         </div><RouteAnalysis analysis={routeAnalysis} className="route-analysis-phone-landscape" /></div>} />
     </WorkspaceFrame>

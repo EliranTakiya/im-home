@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { STARTER_ITEMS, createCompoundData } from './compound.js'
-import { analyzeCompoundPaths, calculateStepBudget, facingRotationDegrees, findShortestPath, isWalkableTile, listReachableDestinationCandidates, minimumVisitSteps, selectRandomReachableDestination, stepTarget } from './navigation.js'
+import { COMPOUND_STORAGE_KEY, STARTER_ITEMS, createCompoundData, loadCompound, saveCompound } from './compound.js'
+import { analyzeCompoundPaths, calculateStepBudget, facingRotationDegrees, findShortestPath, isWalkableTile, listReachableDestinationCandidates, minimumVisitSteps, relocatePersonalEntrance, selectRandomReachableDestination, stepTarget } from './navigation.js'
 
 test('starter compound has several legal routes, useful junctions, and a data-derived round-trip step budget', () => {
   const compound = createCompoundData(STARTER_ITEMS)
@@ -12,6 +12,29 @@ test('starter compound has several legal routes, useful junctions, and a data-de
   assert.ok(analysis.minimumSteps > 0)
   assert.equal(analysis.stepBudget, Math.ceil(analysis.minimumSteps * 1.5))
   assert.equal(calculateStepBudget(compound), analysis.stepBudget)
+})
+
+test('personal entrances can move to connected perimeter tiles and update round-trip routes', () => {
+  const original = createCompoundData(STARTER_ITEMS)
+  const relocated = relocatePersonalEntrance(original, { x: 19, y: 6 })
+  assert.equal(relocated.error, undefined)
+  assert.deepEqual(relocated.compound.map.entrances[0], { id: 'main-entrance', x: 19, y: 6, side: 'east' })
+  assert.deepEqual(relocated.compound.map.exits[0], { id: 'main-exit', x: 19, y: 6, side: 'east' })
+  assert.deepEqual(minimumVisitSteps(relocated.compound).entrance, { x: 19, y: 6, side: 'east', id: 'main-entrance' })
+  assert.notEqual(minimumVisitSteps(relocated.compound).steps, minimumVisitSteps(original).steps)
+  const records = new Map()
+  const storage = { getItem: (key) => records.get(key) ?? null, setItem: (key, value) => records.set(key, value) }
+  saveCompound(relocated.compound, storage)
+  assert.deepEqual(loadCompound(storage).map.entrances[0], { id: 'main-entrance', x: 19, y: 6, side: 'east' })
+  assert.ok(records.has(COMPOUND_STORAGE_KEY))
+})
+
+test('entrance placement rejects interior, occupied, and disconnected perimeter tiles', () => {
+  const compound = createCompoundData(STARTER_ITEMS)
+  assert.equal(relocatePersonalEntrance(compound, { x: 10, y: 6 }).error, 'invalid')
+  const trapped = { ...compound, items: [...compound.items, { id: 'edge-trap', type: 'trap', x: 19, y: 6, w: 1, h: 1, trapType: 'electric' }] }
+  assert.equal(relocatePersonalEntrance(trapped, { x: 19, y: 6 }).error, 'occupied')
+  assert.equal(relocatePersonalEntrance(compound, { x: 9, y: 0 }).error, 'route')
 })
 
 test('rooms disconnected by a wall are reported and cannot be treated as a valid compound', () => {

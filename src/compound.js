@@ -20,7 +20,8 @@ export const STARTER_ITEMS = [
 ]
 
 function createBaseMap(rooms = [], width = MAP_COLS, height = MAP_ROWS) {
-  const entranceX = Math.floor(width / 2) - 3
+  // Use the left of the two center tiles when the grid has an even width.
+  const entranceX = Math.floor((width - 1) / 2)
   const crossY = height - 6
   return {
     width,
@@ -32,9 +33,19 @@ function createBaseMap(rooms = [], width = MAP_COLS, height = MAP_ROWS) {
       { id: 'entrance-passage', x: entranceX, y: crossY + 1, width: 1, height: Math.max(1, height - crossY - 2) },
     ],
     walls: [],
-    entrances: [{ id: 'main-entrance', x: entranceX, y: height - 1 }],
-    exits: [{ id: 'main-exit', x: entranceX, y: height - 1 }],
+    entrances: [{ id: 'main-entrance', x: entranceX, y: height - 1, side: 'south' }],
+    exits: [{ id: 'main-exit', x: entranceX, y: height - 1, side: 'south' }],
   }
+}
+
+export function entranceSide(point, width = MAP_COLS, height = MAP_ROWS) {
+  if (!point || !Number.isInteger(point.x) || !Number.isInteger(point.y)) return null
+  if (point.x < 0 || point.x >= width || point.y < 0 || point.y >= height) return null
+  if (point.y === 0) return 'north'
+  if (point.y === height - 1) return 'south'
+  if (point.x === 0) return 'west'
+  if (point.x === width - 1) return 'east'
+  return null
 }
 
 export function editorItemsFromCompound(compound) {
@@ -67,20 +78,25 @@ function mapDimensions(map) { return { width: map?.width ?? MAP_COLS, height: ma
 
 export function canReachEntrance(items, map = null) {
   const { width, height } = mapDimensions(map)
-  const entrancePoint = map?.entrances?.[0] ?? map?.exits?.[0] ?? { x: Math.floor(width / 2) - 3, y: height - 1 }
+  const entrancePoint = map?.entrances?.[0] ?? map?.exits?.[0] ?? { x: Math.floor((width - 1) / 2), y: height - 1 }
+  const entranceBoundary = entranceSide(entrancePoint, width, height)
+  if (!entranceBoundary) return false
   const crossY = map?.passages?.find((passage) => passage.x === 0 && passage.width === width)?.y ?? height - 6
   const blocked = (x, y) => items.some((item) => x >= item.x && x < item.x + item.w && y >= item.y && y < item.y + item.h)
+    || (map?.walls ?? []).some((wall) => x >= wall.x && x < wall.x + (wall.w ?? wall.width ?? 1) && y >= wall.y && y < wall.y + (wall.h ?? wall.height ?? 1))
   const entrance = entrancePoint
   if (blocked(entrance.x, entrance.y)) return false
 
-  const queue = Array.from({ length: width }, (_, x) => ({ x, y: crossY })).filter(({ x, y }) => !blocked(x, y))
+  const isPerimeter = (x, y) => x === 0 || x === width - 1 || y === 0 || y === height - 1
+  const isChosenEntrance = (x, y) => x === entrance.x && y === entrance.y
+  const queue = Array.from({ length: width }, (_, x) => ({ x, y: crossY })).filter(({ x, y }) => !blocked(x, y) && (!isPerimeter(x, y) || isChosenEntrance(x, y)))
   const visited = new Set(queue.map(({ x, y }) => `${x}:${y}`))
   for (let index = 0; index < queue.length; index += 1) {
     const { x, y } = queue[index]
     if (x === entrance.x && y === entrance.y) return true
     for (const [nextX, nextY] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
       const key = `${nextX}:${nextY}`
-      if (nextX < 0 || nextX >= width || nextY < 0 || nextY >= height || (nextY === height - 1 && nextX !== entrance.x) || visited.has(key) || blocked(nextX, nextY)) continue
+      if (nextX < 0 || nextX >= width || nextY < 0 || nextY >= height || (isPerimeter(nextX, nextY) && !isChosenEntrance(nextX, nextY)) || visited.has(key) || blocked(nextX, nextY)) continue
       visited.add(key)
       queue.push({ x: nextX, y: nextY })
     }
@@ -109,14 +125,13 @@ function isValidMap(map) {
   if (!map || !Number.isInteger(map.width) || !Number.isInteger(map.height) || map.width < LEGACY_MAP_COLS || map.height < LEGACY_MAP_ROWS) return false
   const { width, height } = map
   if (!Array.isArray(map.rooms) || !Array.isArray(map.passages) || !Array.isArray(map.entrances) || !Array.isArray(map.exits)) return false
-  const entrancePoint = map.entrances.find((point) => Number.isInteger(point?.x) && point.x >= 0 && point.x < width && point?.y === height - 1)
-  const exit = map.exits.some((point) => point?.x === entrancePoint?.x && point?.y === height - 1)
+  const entrancePoint = map.entrances.length === 1 ? map.entrances[0] : null
+  const entrance = entranceSide(entrancePoint, width, height) !== null
+  const exit = map.exits.length === 1 && map.exits[0]?.x === entrancePoint?.x && map.exits[0]?.y === entrancePoint?.y
   const crossPassage = map.passages.find((passage) => passage?.x === 0 && passage?.width === width && passage?.height === 1)
-  const entrance = Boolean(entrancePoint)
-  const entrancePassage = Boolean(entrancePoint && crossPassage && map.passages.some((passage) => passage?.x === entrancePoint.x && passage?.y === crossPassage.y + 1 && passage?.width === 1 && passage?.y + passage.height === height - 1))
   const validPassages = map.passages.every((passage) => passage && Number.isInteger(passage.x) && Number.isInteger(passage.y) && Number.isInteger(passage.width) && Number.isInteger(passage.height) && passage.width > 0 && passage.height > 0 && passage.x >= 0 && passage.y >= 0 && passage.x + passage.width <= width && passage.y + passage.height <= height)
   const validWalls = map.walls === undefined || Array.isArray(map.walls) && map.walls.every((wall) => wall && Number.isInteger(wall.x) && Number.isInteger(wall.y) && wall.x >= 0 && wall.y >= 0 && wall.x < width && wall.y < height)
-  return entrance && exit && crossPassage && entrancePassage && validPassages && validWalls
+  return entrance && exit && crossPassage && validPassages && validWalls
 }
 
 function normalizeCompound(compound) {
@@ -127,7 +142,7 @@ function normalizeCompound(compound) {
     ? compound.map.passages : [...compound.map.passages, { id: 'upper-gallery', x: 0, y: crossPassage.y - 1, width, height: 1 }]
   const normalized = {
     version: COMPOUND_DATA_VERSION,
-    map: { ...compound.map, ...(compound.map.destination ? { destination: { ...compound.map.destination } } : {}), walls: (compound.map.walls ?? []).map((wall) => ({ ...wall })), rooms: compound.map.rooms.map((room) => ({ ...room })), passages: passages.map((passage) => ({ ...passage })), entrances: compound.map.entrances.map((point) => ({ ...point })), exits: compound.map.exits.map((point) => ({ ...point })) },
+    map: { ...compound.map, ...(compound.map.destination ? { destination: { ...compound.map.destination } } : {}), walls: (compound.map.walls ?? []).map((wall) => ({ ...wall })), rooms: compound.map.rooms.map((room) => ({ ...room })), passages: passages.map((passage) => ({ ...passage })), entrances: compound.map.entrances.map((point) => ({ ...point, side: entranceSide(point, compound.map.width, compound.map.height) })), exits: compound.map.exits.map((point) => ({ ...point, side: entranceSide(point, compound.map.width, compound.map.height) })) },
     items: compound.items.map((item) => item?.type === 'trap' ? normalizeTrapData(item) : item),
   }
   const editorItems = editorItemsFromCompound(normalized)
@@ -177,6 +192,12 @@ export function migrateLegacyCompound(legacyItems) {
     return normalizeTrapData(normalized)
   })
   const migrated = createCompoundData(compatibleItems)
+  // Pre-versioned saves had no entrance coordinates. Keep their historical
+  // default location (x=7) instead of silently moving an existing compound.
+  const legacyEntranceX = Math.floor(MAP_COLS / 2) - 3
+  migrated.map.passages = migrated.map.passages.map((passage) => passage.id === 'entrance-passage' ? { ...passage, x: legacyEntranceX } : passage)
+  migrated.map.entrances = [{ id: 'main-entrance', x: legacyEntranceX, y: MAP_ROWS - 1, side: 'south' }]
+  migrated.map.exits = [{ id: 'main-exit', x: legacyEntranceX, y: MAP_ROWS - 1, side: 'south' }]
   return normalizeCompound(migrated)
 }
 
@@ -240,7 +261,7 @@ export function loadCompound(storage) {
     if (upgradedV2) { try { store?.setItem(COMPOUND_STORAGE_KEY, JSON.stringify(upgradedV2)) } catch { /* Keep migrated data available if storage is read-only. */ } }
     if (upgradedV2) return upgradedV2
   }
-  return migrateLegacyCompound(STARTER_ITEMS)
+  return createCompoundData(STARTER_ITEMS)
 }
 
 export function saveCompound(compoundOrItems, storage) {
@@ -291,11 +312,11 @@ export function removePassageTile(passages, x, y) {
 
 export function placeRoom(items, x, y, id, map = null) {
   const { width, height } = mapDimensions(map)
-  const entrance = map?.entrances?.[0] ?? { x: Math.floor(width / 2) - 3, y: height - 1 }
+  const entrance = map?.entrances?.[0] ?? { x: Math.floor((width - 1) / 2), y: height - 1 }
   const crossY = map?.passages?.find((passage) => passage.x === 0 && passage.width === width)?.y ?? height - 6
   const w = 2
   const h = 2
-  const blocksRoute = (y <= crossY && y + h > crossY) || (x <= entrance.x && x + w > entrance.x && y + h > crossY + 1)
+  const blocksRoute = (y <= crossY && y + h > crossY) || (x <= entrance.x && x + w > entrance.x && y <= entrance.y && y + h > entrance.y)
   if (x + w > width || y + h > height || blocksRoute || items.some((item) => overlaps(item, x, y, w, h))) return { error: 'blocked' }
   const item = { id, type: 'room', x, y, w, h, label: 'חדר חדש' }
   const nextItems = [...items, item]
@@ -304,7 +325,7 @@ export function placeRoom(items, x, y, id, map = null) {
 
 export function placeTrap(items, x, y, id, trapType = DEFAULT_TRAP_TYPE, map = null) {
   const { height } = mapDimensions(map)
-  const entrancePoint = map?.entrances?.[0] ?? { x: Math.floor(MAP_COLS / 2) - 3, y: height - 1 }
+  const entrancePoint = map?.entrances?.[0] ?? { x: Math.floor((MAP_COLS - 1) / 2), y: height - 1 }
   const entrance = x === entrancePoint.x && y === entrancePoint.y
   if (entrance || items.some((item) => overlaps(item, x, y, 1, 1))) return { error: 'blocked' }
   if (!TRAP_TYPES[trapType]) return { error: 'invalid-type' }
@@ -315,12 +336,12 @@ export function placeTrap(items, x, y, id, trapType = DEFAULT_TRAP_TYPE, map = n
 
 export function moveItem(items, id, x, y, map = null) {
   const { width, height } = mapDimensions(map)
-  const entrance = map?.entrances?.[0] ?? { x: Math.floor(width / 2) - 3, y: height - 1 }
+  const entrance = map?.entrances?.[0] ?? { x: Math.floor((width - 1) / 2), y: height - 1 }
   const crossY = map?.passages?.find((passage) => passage.x === 0 && passage.width === width)?.y ?? height - 6
   const moving = items.find((item) => item.id === id)
   if (!moving) return { error: 'missing' }
-  const blocksRoute = moving.type === 'room' && ((y <= crossY && y + moving.h > crossY) || (x <= entrance.x && x + moving.w > entrance.x && y + moving.h > crossY + 1))
-  const blocksEntrance = x <= entrance.x && x + moving.w > entrance.x && y <= height - 1 && y + moving.h > height - 1
+  const blocksRoute = moving.type === 'room' && ((y <= crossY && y + moving.h > crossY) || (x <= entrance.x && x + moving.w > entrance.x && y <= entrance.y && y + moving.h > entrance.y))
+  const blocksEntrance = x <= entrance.x && x + moving.w > entrance.x && y <= entrance.y && y + moving.h > entrance.y
   const blocked = x < 0 || y < 0 || x + moving.w > width || y + moving.h > height || blocksRoute || blocksEntrance || items.some((item) => item.id !== id && overlaps(item, x, y, moving.w, moving.h))
   if (blocked) return { error: 'blocked' }
   const nextItems = items.map((item) => item.id === id ? { ...item, x, y } : item)

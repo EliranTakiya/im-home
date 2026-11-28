@@ -1,4 +1,4 @@
-import { MAP_COLS, MAP_ROWS } from './compound.js'
+import { canReachEntrance, editorItemsFromCompound, entranceSide, MAP_COLS, MAP_ROWS } from './compound.js'
 
 export const VISIT_STEP_MULTIPLIER = 1.5
 export const ROUTE_SAMPLE_LIMIT = 2000
@@ -6,7 +6,7 @@ const DIRECTIONS = [{ x: 0, y: -1, facing: 'north' }, { x: 1, y: 0, facing: 'eas
 const directionIndex = (direction) => DIRECTIONS.findIndex((entry) => entry.facing === direction)
 const pointKey = ({ x, y }) => `${x}:${y}`
 
-function entranceOf(compound) { const width = compound.map.width ?? MAP_COLS; return compound.map.entrances[0] ?? compound.map.exits[0] ?? { x: Math.floor(width / 2) - 3, y: (compound.map.height ?? MAP_ROWS) - 1 } }
+function entranceOf(compound) { const width = compound.map.width ?? MAP_COLS; return compound.map.entrances[0] ?? compound.map.exits[0] ?? { x: Math.floor((width - 1) / 2), y: (compound.map.height ?? MAP_ROWS) - 1 } }
 function exitOf(compound) { return compound.map.exits[0] ?? entranceOf(compound) }
 
 function explicitWall(compound, point) {
@@ -30,6 +30,37 @@ export function isWalkableTile(compound, point, visit = null) {
 export function walkableNeighbors(compound, point, visit = null) {
   return DIRECTIONS.map(({ x, y }) => ({ x: point.x + x, y: point.y + y }))
     .filter((next) => isWalkableTile(compound, next, visit))
+}
+
+export function relocatePersonalEntrance(compound, point) {
+  const width = compound?.map?.width ?? MAP_COLS
+  const height = compound?.map?.height ?? MAP_ROWS
+  const side = entranceSide(point, width, height)
+  if (!side) return { error: 'invalid' }
+  const occupied = [...(compound.items ?? []), ...(compound.map.rooms ?? [])].some((item) => point.x >= item.x && point.x < item.x + item.w && point.y >= item.y && point.y < item.y + item.h)
+    || explicitWall(compound, point)
+  if (occupied) return { error: 'occupied' }
+  const previousEntrance = compound.map.entrances?.[0]
+  const previousExit = compound.map.exits?.[0]
+  const entrance = { ...(previousEntrance ?? {}), id: previousEntrance?.id ?? 'main-entrance', ...point, side }
+  const exit = { ...(previousExit ?? {}), id: previousExit?.id ?? 'main-exit', ...point, side }
+  const candidate = { ...compound, map: { ...compound.map, entrances: [entrance], exits: [exit] } }
+  if (!canReachEntrance(editorItemsFromCompound(candidate), candidate.map)) return { error: 'route' }
+
+  const reachable = distancesFrom(candidate, point)
+  const hasInteriorRoute = [...(candidate.map.rooms ?? []), ...(candidate.map.passages ?? [])].some((area) => {
+    const areaWidth = area.w ?? area.width
+    const areaHeight = area.h ?? area.height
+    for (let y = area.y; y < area.y + areaHeight; y += 1) {
+      for (let x = area.x; x < area.x + areaWidth; x += 1) {
+        if ((x !== point.x || y !== point.y) && (reachable.get(`${x}:${y}`) ?? 0) > 0) return true
+      }
+    }
+    return false
+  })
+  if (!hasInteriorRoute) return { error: 'route' }
+  if (candidate.map.destination && !Number.isFinite(minimumVisitSteps(candidate, candidate.map.destination).steps)) return { error: 'route' }
+  return { compound: candidate }
 }
 
 export function directionFacing(facing = 'north', command = 'forward') {
