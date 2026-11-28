@@ -10,6 +10,8 @@ import ChallengeSummary from './ChallengeSummary.jsx'
 import { GameShell } from './GameShell.jsx'
 import OfficialLoadingScreen from './OfficialLoadingScreen.jsx'
 import OrientationPrompt from './OrientationPrompt.jsx'
+import AudioSettings from './AudioSettings.jsx'
+import { audioManager, musicContextForScreen } from './audioManager.js'
 import { createVisitEquipment, loadEquipmentStore } from './equipment.js'
 import { createVisit, loadActiveVisit, saveActiveVisit } from './visitEngine.js'
 import { createChallengeVisit } from './challengeVisit.js'
@@ -33,6 +35,7 @@ function HomeMark() {
 
 function App() {
   const [screen, setScreen] = useState('loading')
+  const [audioSettingsOpen, setAudioSettingsOpen] = useState(false)
   const [appReady, setAppReady] = useState(false)
   const [visit, setVisit] = useState(() => loadActiveVisit())
   const [visitDraft, setVisitDraft] = useState(null)
@@ -45,6 +48,26 @@ function App() {
     const readyTask = window.setTimeout(() => setAppReady(true), 0)
     return () => window.clearTimeout(readyTask)
   }, [])
+
+  useEffect(() => audioManager.attachLifecycleHandling(), [])
+
+  useEffect(() => {
+    const handleUserInteraction = (event) => {
+      audioManager.unlockFromUserGesture()
+      const target = event.target instanceof Element ? event.target.closest('button:not(:disabled),a[href],[role="button"]') : null
+      if (target) audioManager.playUiClick(event.timeStamp)
+    }
+    document.addEventListener('click', handleUserInteraction, true)
+    return () => document.removeEventListener('click', handleUserInteraction, true)
+  }, [])
+
+  const challengeDifficulty = activeChallenge?.visit?.guardian?.difficulty ?? activeChallenge?.visit?.difficulty ?? challengeDraft?.guardianDifficulty ?? 'normal'
+  useEffect(() => {
+    const context = musicContextForScreen(screen, challengeDifficulty)
+    if (context) audioManager.setMusicContext(context)
+    // Preparation and other internal menus intentionally leave the current track untouched.
+  }, [screen, challengeDifficulty])
+
   const finishStartup = useCallback(() => setScreen('home'), [])
 
   function continueVisit() {
@@ -216,6 +239,7 @@ function App() {
           <a className="nav-active" href="#home">ראשי</a>
           <a href="#world">העולם</a>
           <a href="#about">על המשחק</a>
+          <button type="button" className="audio-settings-trigger" onClick={() => setAudioSettingsOpen(true)}>הגדרות שמע</button>
         </nav>
         <div className="top-status"><span className="status-dot" /> <span>שרתים פעילים</span><i /></div>
       </header>
@@ -257,6 +281,7 @@ function App() {
       <footer className="footer" id="about"><span>© 2026 I’M HOME</span><span>אין כמו בבית. עד שמישהו מנסה להיכנס.</span><span className="version">גרסת פיתוח <i /> 0.1</span></footer>
 
     </main></GameShell>
+    {audioSettingsOpen && <AudioSettings onClose={() => setAudioSettingsOpen(false)} />}
     </>
   )
 }

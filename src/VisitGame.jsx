@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { advanceVisit, calculateVisitScore, clearActiveVisit, resolvePendingTrap, saveActiveVisit, saveVisitResult } from './visitEngine.js'
 import { activatePerk, canRevealHiddenTraps, loadPerkStore, PERK_CATALOG, savePerkStore } from './perks.js'
 import { TRAP_TYPES } from './traps.js'
+import { audioManager } from './audioManager.js'
 import { EQUIPMENT_CATALOG, equipmentDetectsTrap, toolsForTrapEncounter } from './equipment.js'
 import { facingRotationDegrees } from './navigation.js'
 import { clearActiveChallenge, saveActiveChallenge } from './challenges/progress.js'
@@ -136,6 +137,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
       perks: { ...perks, ownerActor: 'guardian', selections: { ...perks.selections, owner: perks.selections?.owner?.length ? perks.selections.owner : configuredPerks } },
     })
   })
+  const outcomeSoundRef = useRef(visit.outcome === 'active' ? '' : `${visit.id}:${visit.outcome}`)
   const [decisionSubmittedFor, setDecisionSubmittedFor] = useState(null)
   const [equipmentOpen, setEquipmentOpen] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -155,6 +157,13 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   const decisionLockRef = useRef(null)
   const activatePerkRef = useRef(null)
   const terminal = visit.outcome !== 'active'
+  useEffect(() => {
+    if (visit.outcome === 'active') return
+    const outcomeKey = `${visit.id}:${visit.outcome}`
+    if (outcomeSoundRef.current === outcomeKey) return
+    outcomeSoundRef.current = outcomeKey
+    audioManager.playOutcome(visit.outcome === 'completed' ? 'victory' : 'defeat', visit.id)
+  }, [visit.id, visit.outcome])
 
   useEffect(() => { visitRef.current = visit }, [visit])
   useEffect(() => { challengeResultRef.current = onChallengeResult }, [onChallengeResult])
