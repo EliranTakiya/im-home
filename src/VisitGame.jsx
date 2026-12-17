@@ -411,7 +411,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   const theme = challengeHouse?.theme
   const themeStyle = theme ? { '--visit-theme-wall': theme.wall, '--visit-theme-room': theme.room, '--visit-theme-corridor': theme.corridor, '--visit-theme-floor': theme.floor, '--visit-theme-frame': theme.frame, '--visit-theme-lamp': theme.lamp, '--visit-theme-accent': theme.accent } : undefined
 
-  return <main className="visit-shell" dir="rtl" style={themeStyle}>
+  return <main className="visit-shell" data-challenge={Boolean(challengeHouse)} dir="rtl" style={themeStyle}>
     <header className="visit-header"><button className="visit-back" onClick={leaveVisit}>← למסך הבית</button><div><span className="visit-kicker">מצב משחק · ביקור חי</span><h1>הגנת המתחם</h1></div><div className="visit-seed">מפה v{visit.compoundVersion} <i /> ללא שינוי</div></header>
     <WorkspaceFrame className="visit-workspace">
     <section className={`visit-layout ${visit.status === 'completed' ? 'visit-success' : ''}`}>
