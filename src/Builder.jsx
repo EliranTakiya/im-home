@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ROOM_COST, calculateBuildBudget, changeTrapType, createCompoundData, entranceSide, loadCompound, loadSavedItems, moveItem, placePassageTile, placeRoom, placeTrap, removeItem, removePassageTile, saveCompound as saveCompoundData, spentBudget, toggleTrapVisibility as toggleTrapVisibilityInItems, updateTrapSettings } from './compound.js'
-import { calculateTrapPrice, DEFAULT_TRAP_TYPE, TRAP_TYPES, TRAP_TYPE_LIST } from './traps.js'
+import { ROOM_COST, calculateBuildBudget, changeTrapType, createCompoundData, entranceSide, loadCompound, loadSavedItems, moveItem, placePassageTile, placeRoom, placeTrap, removeItem, removePassageTile, saveCompound as saveCompoundData, spentBudget, updateTrapSettings } from './compound.js'
+import { calculateTrapPrice, createTrapData, DEFAULT_TRAP_TYPE, TRAP_TYPES, TRAP_TYPE_LIST } from './traps.js'
 import { audioManager } from './audioManager.js'
 import { analyzeCompoundPaths, isWalkableTile, minimumVisitSteps, relocatePersonalEntrance } from './navigation.js'
 import { BUILDER_MAP_METRICS, LANDSCAPE_BUILDER_MAP_METRICS, calculateBuilderMapGeometry } from './builderMapSizing.js'
@@ -65,9 +65,73 @@ function CompoundMap({ items, passages, map, tool, moveId, onCellClick, onItemCl
   </div>
 }
 
-function BuilderToolbar({ tool, setTool, moveId, setMoveId, selectedItem, selectedTrapType, onSelectTrapType, onChangeTrapType, onUpdateTrapSettings, onToggleTrapVisibility, onRemove, onSave, savedMessage, saveDisabled, open = false, onClose, floating = false }) {
+function TrapArt({ type }) {
+  const paths = {
+    electric: 'M57 7 21 55H46L37 93 80 39H53Z',
+    floor: 'M8 49 34 35 46 65 20 79Z M92 49 66 35 54 65 80 79Z M50 7V39 M38 27 50 39 62 27',
+    gas: 'M22 70C-2 59 10 32 29 35C30 5 72 5 72 35C96 31 102 68 78 70Z M32 47H40V55H32Z M60 47H68V55H60Z M40 78V88 M60 78V88',
+    door: 'M22 90V10H78V90Z M38 48H68V72H38Z M44 48V38A9 9 0 0 1 62 38V48',
+  }
+  return <svg aria-hidden="true" viewBox="0 0 100 100" className={'trap-art art-' + type}>
+    <path d={paths[type]} fill="currentColor" fillOpacity=".22" stroke="currentColor" strokeLinejoin="round" strokeWidth="5"/>
+  </svg>
+}
+
+function TrapDialog({ initial, available, onConfirm, onCancel, onDelete }) {
+  const dialog = useRef(null)
+  const [selectedItem, setDraft] = useState(initial)
+  const selectedTrapDefinition = TRAP_TYPES[selectedItem.trapType]
+  const balance = available - spentBudget([selectedItem])
+  useEffect(() => {
+    const element = dialog.current
+    element.showModal()
+    return () => element.close()
+  }, [])
+  function onUpdateTrapSettings(id, patch) {
+    setDraft(updateTrapSettings([selectedItem], id, patch)[0])
+  }
+  function onSelectTrapType(type) {
+    if (type !== selectedItem.trapType) setDraft(changeTrapType([selectedItem], selectedItem.id, type)[0])
+  }
+  return <dialog className="trap-dialog" dir="rtl" ref={dialog} onCancel={onCancel} aria-labelledby="trap-title">
+    <header><strong id="trap-title">{initial.id ? 'עריכת מלכודת' : 'הוספת מלכודת'}</strong>
+      <button aria-label="סגירה" onClick={onCancel}>×</button></header>
+    <div className="trap-columns">
+      <section>
+        <strong>בחירת מלכודת</strong>
+        {TRAP_TYPE_LIST.map(definition => <button key={definition.id} aria-pressed={definition.id === selectedItem.trapType}
+          onClick={() => onSelectTrapType(definition.id)}><TrapArt type={definition.id}/>{definition.name}</button>)}
+      </section>
+      <section key={selectedItem.trapType}>
+        <div className="trap-preview"><TrapArt type={selectedItem.trapType}/>
+          <div><strong>{selectedTrapDefinition.name}</strong><p>{selectedTrapDefinition.description}</p></div>
+        </div>
+        <label className="trap-setting">שם המלכודת<input value={selectedItem.name} maxLength={32} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { name: event.target.value })} /></label>
+        <label className="trap-setting trap-description-setting">תיאור<textarea value={selectedItem.description} maxLength={160} rows={2} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { description: event.target.value })} /></label>
+        <label className="trap-setting">מצב גילוי<select value={selectedItem.visibility} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { visibility: event.target.value })}><option value="visible">גלויה</option><option value="hidden">נסתרת</option></select></label>
+        <label className="trap-setting">תנאי הפעלה<select value={selectedItem.activation.event} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { activation: { event: event.target.value } })}>{selectedTrapDefinition.activationOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+      </section>
+      <section>
+        <strong>עלות הצבה · {selectedItem.price} מטבעות</strong>
+        <p role="status">{balance < 0 ? 'חסרים ' + -balance : 'יתרה לאחר אישור · ' + balance} מטבעות</p>
+        <p>הצבה במשבצת פנויה בחדר או במסדרון</p>
+        <strong>השפעה ועלות</strong>
+        {selectedTrapDefinition.effectOptions && <label className="trap-setting">השפעה<select value={selectedItem.effect.kind} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { kind: event.target.value } })}>{selectedTrapDefinition.effectOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
+        {selectedItem.trapType === 'electric' && <><label className="trap-setting">עוצמת פגיעה<select value={selectedItem.effect.strength} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { strength: Number(event.target.value) } })}>{selectedTrapDefinition.strengthOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label><label className="trap-setting">משך עצירה<select value={selectedItem.effect.durationTurns} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { durationTurns: Number(event.target.value) } })}>{selectedTrapDefinition.durationOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></>}
+        {selectedItem.trapType === 'gas' && <><label className="trap-setting">עוצמת הגז<select value={selectedItem.effect.strength} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { strength: Number(event.target.value) } })}>{selectedTrapDefinition.strengthOptions.map((option) => <option key={option.value} value={option.value}>{option.label} · {option.value * 10} נזק לתור</option>)}</select></label><label className="trap-setting">רדיוס האזור<select value={selectedItem.effect.radius} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { radius: Number(event.target.value) } })}>{selectedTrapDefinition.radiusOptions.map((radius) => <option key={radius} value={radius}>{radius} משבצות</option>)}</select></label><label className="trap-setting">משך השפעה<select value={selectedItem.effect.durationTurns} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { durationTurns: Number(event.target.value) } })}>{selectedTrapDefinition.durationOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></>}
+        {selectedItem.trapType === 'door' && <><label className="trap-setting">משך נעילה<select disabled={selectedItem.effect.openMode === 'key'} value={selectedItem.effect.lockDuration} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { lockDuration: Number(event.target.value) } })}>{selectedTrapDefinition.durationOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label><label className="trap-setting">פתיחת הדלת<select value={selectedItem.effect.openMode} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { openMode: event.target.value } })}>{selectedTrapDefinition.openModeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></>}
+      </section>
+    </div>
+    <footer>
+      <button disabled={balance < 0} onClick={() => onConfirm(selectedItem)}>{initial.id ? 'שמירה' : 'הוספה למפה'}</button>
+      <button onClick={onCancel}>ביטול</button>
+      {initial.id && <button onClick={onDelete}>מחיקה</button>}
+    </footer>
+  </dialog>
+}
+
+function BuilderToolbar({ tool, setTool, moveId, setMoveId, selectedItem, selectedTrapType, onAddTrap, onRemove, onSave, savedMessage, saveDisabled, open = false, onClose, floating = false }) {
   const selectedDefinition = TRAP_TYPES[selectedTrapType]
-  const selectedTrapDefinition = selectedItem?.type === 'trap' ? TRAP_TYPES[selectedItem.trapType] : null
 
   return <aside id="builder-tools" className={`builder-toolbar ${floating ? 'builder-toolbar-floating' : ''} ${open ? 'toolbar-open' : ''}`}>
     <div className="toolbar-heading"><div><span className="toolbar-kicker">ערכת בנייה</span><h2>מה נבנה?</h2></div>{!floating && <button type="button" className="toolbar-close" onClick={onClose} aria-label="סגירת כלי הבנייה">×</button>}</div>
@@ -83,27 +147,15 @@ function BuilderToolbar({ tool, setTool, moveId, setMoveId, selectedItem, select
     <button className={`build-option ${tool === 'entrance' ? 'option-active' : ''}`} onClick={() => { setTool(tool === 'entrance' ? null : 'entrance'); setMoveId(null) }}>
       <span className="option-icon">⇥</span><span className="option-copy"><b>מיקום הכניסה</b><small>בחרו משבצת פנויה באחד מצדי המתחם</small></span><strong>כניסה</strong>
     </button>
-    <button className={`build-option ${tool === 'trap' ? 'option-active' : ''}`} onClick={() => { setTool(tool === 'trap' ? null : 'trap'); setMoveId(null) }}>
+    <button className={`build-option ${tool === 'trap' ? 'option-active' : ''}`} onClick={onAddTrap}>
       <span className={`option-icon trap-option-icon trap-kind-${selectedDefinition.id}`}>{selectedDefinition.glyph}</span><span className="option-copy"><b>הוספת מלכודת</b><small>{selectedDefinition.name}</small></span><strong>{calculateTrapPrice({ trapType: selectedDefinition.id, effect: selectedDefinition.defaultEffect })}<small> מטבעות</small></strong>
     </button>
-    {tool === 'trap' && <div className="trap-type-picker" aria-label="בחירת סוג מלכודת">{TRAP_TYPE_LIST.map((definition) => <button key={definition.id} className={`trap-type-choice ${selectedTrapType === definition.id ? 'type-choice-active' : ''}`} onClick={() => onSelectTrapType(definition.id)}><span className={`trap-kind-${definition.id}`}>{definition.glyph}</span><b>{definition.name}</b><small>{calculateTrapPrice({ trapType: definition.id, effect: definition.defaultEffect })} מטבעות</small></button>)}</div>}
+
     <div className="tool-divider" />
     <button className={`edit-option ${moveId ? 'edit-active' : ''}`} onClick={() => { setMoveId(moveId ? null : 'choose'); setTool(null) }}><span>✥</span> הזזת פריט</button>
     <button data-sound="gameplay" className="edit-option remove-option" onClick={onRemove}><span>⌫</span> הסרת פריט נבחר</button>
-    {selectedItem && <div className="selected-item-card"><span>פריט נבחר</span><b>{selectedItem.type === 'trap' ? selectedItem.name : selectedItem.label}</b>{selectedItem.type === 'trap' ? <>
-      <p>{selectedItem.description}</p><p>מחיר: <strong>{selectedItem.price}</strong> מטבעות · גילוי: <strong>{selectedItem.visibility === 'hidden' ? 'נסתרת' : 'גלויה'}</strong></p>
-      <label className="trap-setting">שם המלכודת<input value={selectedItem.name} maxLength={32} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { name: event.target.value })} /></label>
-      <label className="trap-setting trap-description-setting">תיאור<textarea value={selectedItem.description} maxLength={160} rows={2} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { description: event.target.value })} /></label>
-      <label className="trap-setting">סוג המלכודת<select value={selectedItem.trapType} onChange={(event) => onChangeTrapType(selectedItem.id, event.target.value)}>{TRAP_TYPE_LIST.map((definition) => <option key={definition.id} value={definition.id}>{definition.name}</option>)}</select></label>
-      <label className="trap-setting">מצב גילוי<select value={selectedItem.visibility} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { visibility: event.target.value })}><option value="visible">גלויה</option><option value="hidden">נסתרת</option></select></label>
-      {selectedTrapDefinition.effectOptions && <label className="trap-setting">השפעה<select value={selectedItem.effect.kind} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { kind: event.target.value } })}>{selectedTrapDefinition.effectOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
-      {selectedItem.trapType === 'electric' && <><label className="trap-setting">עוצמת פגיעה<select value={selectedItem.effect.strength} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { strength: Number(event.target.value) } })}>{selectedTrapDefinition.strengthOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label><label className="trap-setting">משך עצירה<select value={selectedItem.effect.durationTurns} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { durationTurns: Number(event.target.value) } })}>{selectedTrapDefinition.durationOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></>}
-      {selectedItem.trapType === 'gas' && <><label className="trap-setting">עוצמת הגז<select value={selectedItem.effect.strength} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { strength: Number(event.target.value) } })}>{selectedTrapDefinition.strengthOptions.map((option) => <option key={option.value} value={option.value}>{option.label} · {option.value * 10} נזק לתור</option>)}</select></label><label className="trap-setting">רדיוס האזור<select value={selectedItem.effect.radius} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { radius: Number(event.target.value) } })}>{selectedTrapDefinition.radiusOptions.map((radius) => <option key={radius} value={radius}>{radius} משבצות</option>)}</select></label><label className="trap-setting">משך השפעה<select value={selectedItem.effect.durationTurns} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { durationTurns: Number(event.target.value) } })}>{selectedTrapDefinition.durationOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></>}
-      {selectedItem.trapType === 'door' && <><label className="trap-setting">משך נעילה<select disabled={selectedItem.effect.openMode === 'key'} value={selectedItem.effect.lockDuration} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { lockDuration: Number(event.target.value) } })}>{selectedTrapDefinition.durationOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label><label className="trap-setting">פתיחת הדלת<select value={selectedItem.effect.openMode} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { effect: { openMode: event.target.value } })}>{selectedTrapDefinition.openModeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></>}
-      <label className="trap-setting">תנאי הפעלה<select value={selectedItem.activation.event} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { activation: { event: event.target.value } })}>{selectedTrapDefinition.activationOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-      <button className="visibility-toggle" onClick={onToggleTrapVisibility}>הפכי ל{selectedItem.visibility === 'hidden' ? 'גלויה' : 'נסתרת'}</button>
-      <p className="prototype-note">המחיר מתעדכן לפי ההגדרות. הנתונים נשמרים למערכת משחק עתידית; אין כאן עדיין הפעלה של אורחים.</p>
-    </> : <p>אפשר להזיז את החדר או להסיר אותו.</p>}</div>}
+    {selectedItem && <div className="selected-item-card"><b>{selectedItem.label}</b><p>אפשר להזיז את החדר או להסיר אותו.</p></div>}
+
     <div className="toolbar-hint"><span>ⓘ</span><p>חדרים ומלכודות אפשר להזיז או להסיר. מלכודות אפשר להציב במסדרון ובשטח פנוי.</p></div>
     <button className="save-button" onClick={onSave} disabled={saveDisabled}><span>{savedMessage ? '✓ נשמר' : 'שמירת המתחם'}</span><span>⌑</span></button>
   </aside>
@@ -138,12 +190,15 @@ export default function Builder({ onHome }) {
   const [tool, setTool] = useState(null)
   const [moveId, setMoveId] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
-  const [selectedTrapType, setSelectedTrapType] = useState(DEFAULT_TRAP_TYPE)
+  const [lastType, setSelectedTrapType] = useState(DEFAULT_TRAP_TYPE)
+  const [editor, setEditor] = useState(null)
+  const [pendingTrap, setPendingTrap] = useState(null)
+  const selectedTrapType = tool === 'trap' ? pendingTrap.trapType : lastType
   const [savedMessage, setSavedMessage] = useState(false)
   const [notice, setNotice] = useState('')
   const [toolbarOpen, setToolbarOpen] = useState(false)
   const [analysisOpen, setAnalysisOpen] = useState(false)
-  const selectedItem = items.find((item) => item.id === selectedId)
+  const selectedItem = items.find(item => item.id === selectedId && item.type === 'room')
   const compound = useMemo(() => createCompoundData(items, { ...mapTemplate, passages }), [items, mapTemplate, passages])
   const routeAnalysis = useMemo(() => analyzeCompoundPaths(compound), [compound])
   const validVisitDestination = Boolean(mapTemplate.destination && Number.isFinite(minimumVisitSteps(compound, mapTemplate.destination).steps))
@@ -238,11 +293,11 @@ export default function Builder({ onHome }) {
     if (tool === 'trap') {
       const mapTile = compound.map.rooms.some((room) => x >= room.x && x < room.x + room.w && y >= room.y && y < room.y + room.h) || passages.some((passage) => x >= passage.x && x < passage.x + passage.width && y >= passage.y && y < passage.y + passage.height)
       if (!mapTile) { setNotice('אפשר להציב מלכודת בחדר או במסדרון בלבד. בנו מעבר תחילה.'); return }
-      if (remaining < TRAP_TYPES[selectedTrapType].price) { setNotice('אין מספיק תקציב למלכודת נוספת.'); return }
+      if (remaining < pendingTrap.price) { setNotice('אין מספיק תקציב למלכודת נוספת.'); return }
       const result = placeTrap(items, x, y, `trap-${Date.now()}`, selectedTrapType, compound.map)
       if (!result.error) audioManager.playSound('builderPlace', `trap:${result.item.id}`)
       if (result.error) { setNotice(result.error === 'route' ? 'הצבה זו מונעת מעבר עוקף לכניסה. בחרו מקום אחר.' : 'בחרו מסדרון או שטח פנוי, והשאירו את הכניסה פתוחה.') ; return }
-      setItems(result.items); setSelectedId(result.item.id); setTool(null); setNotice('נוספה מלכודת. אפשר לזהות אותה ולעקוף אותה.')
+      setItems(updateTrapSettings(result.items, result.item.id, pendingTrap)); setSelectedId(null); setTool(null); setNotice('נוספה מלכודת.')
       return
     }
     if (tool === 'passage') {
@@ -268,7 +323,7 @@ export default function Builder({ onHome }) {
   function handleItemClick(item) {
     if (moveId === 'choose') { setMoveId(item.id); setSelectedId(item.id); if (item.type === 'trap') setSelectedTrapType(item.trapType); setNotice('בחרו משבצת פנויה להזזת הפריט.'); return }
     setSelectedId(item.id)
-    if (item.type === 'trap') setSelectedTrapType(item.trapType)
+    if (item.type === 'trap' && !moveId) { setEditor(item); return }
     if (moveId) { setMoveId(null); setNotice('בחירת ההזזה בוטלה.'); return }
     if (tool === 'trap') { setNotice('מלכודות מוצבות במסדרון או בשטח פנוי, לא בתוך חדר.'); return }
     if (tool === 'room') { setNotice('כדי להוסיף חדר, בחרו שטח פנוי במפה.'); return }
@@ -282,25 +337,18 @@ export default function Builder({ onHome }) {
     setSelectedId(null); setMoveId(null); setNotice('הפריט הוסר והתקציב הוחזר.')
   }
 
-  function toggleTrapVisibility() {
-    if (!selectedItem || selectedItem.type !== 'trap') return
-    const nextVisibility = selectedItem.visibility === 'hidden' ? 'visible' : 'hidden'
-    setItems((current) => toggleTrapVisibilityInItems(current, selectedId))
-    setNotice(nextVisibility === 'hidden' ? 'המלכודת הוגדרה כנסתרת.' : 'המלכודת הוגדרה כגלויה.')
-  }
-
-  function updateSelectedTrapSettings(id, patch) {
-    const updatedItems = updateTrapSettings(items, id, patch)
-    if (spentBudget(updatedItems) > calculateBuildBudget(updatedItems, passages)) { setNotice('ההגדרה חורגת מהתקציב הפנוי. הסירו פריט או בחרו השפעה זולה יותר.'); return }
-    setItems(updatedItems)
-  }
-
-  function updateSelectedTrapType(id, trapType) {
-    const updatedItems = changeTrapType(items, id, trapType)
-    if (spentBudget(updatedItems) > calculateBuildBudget(updatedItems, passages)) { setNotice('אין מספיק תקציב לסוג המלכודת הזה.'); return }
-    setItems(updatedItems)
-    setSelectedTrapType(trapType)
-    setNotice('סוג המלכודת והמחיר עודכנו.')
+  function confirmTrap(draft) {
+    if (editor.id) {
+      setTool(null)
+      setItems(items.map(item => item.id === draft.id ? draft : item))
+    } else {
+      const { trapType, name, description, visibility, effect, activation, price } = draft
+      setPendingTrap({ trapType, name, description, visibility, effect, activation, price })
+      setTool('trap')
+    }
+    setSelectedTrapType(draft.trapType)
+    closeInspector()
+    setEditor(null)
   }
 
   function saveCompound() {
@@ -316,17 +364,20 @@ export default function Builder({ onHome }) {
     setMoveId(null)
   }
 
-  const toolbar = <BuilderToolbar tool={tool} setTool={setTool} moveId={moveId} setMoveId={setMoveId} selectedItem={selectedItem} selectedTrapType={selectedTrapType} onSelectTrapType={setSelectedTrapType} onChangeTrapType={updateSelectedTrapType} onUpdateTrapSettings={updateSelectedTrapSettings} onToggleTrapVisibility={toggleTrapVisibility} onRemove={removeSelected} onSave={saveCompound} savedMessage={savedMessage} saveDisabled={!routeAnalysis.reachable || !validVisitDestination} open={toolbarOpen} onClose={() => setToolbarOpen(false)} floating={Boolean(selectedItem)} />
+  const toolbar = <BuilderToolbar tool={tool} setTool={setTool} moveId={moveId} setMoveId={setMoveId} selectedItem={selectedItem} selectedTrapType={selectedTrapType} onAddTrap={() => setEditor({ type: 'trap', visibility: 'visible', ...createTrapData(selectedTrapType) })} onRemove={removeSelected} onSave={saveCompound} savedMessage={savedMessage} saveDisabled={!routeAnalysis.reachable || !validVisitDestination} open={toolbarOpen} onClose={() => setToolbarOpen(false)} floating={Boolean(selectedItem)} />
   const utilityRail = <div className="builder-utility-rail"><MapLegend /><button type="button" className="map-analysis-toggle" aria-expanded={analysisOpen} onClick={() => setAnalysisOpen((current) => !current)}>{analysisOpen ? 'סגירת ניתוח מסלולים' : 'ניתוח מסלולים'}</button>{analysisOpen && <RouteAnalysis analysis={routeAnalysis} onClose={() => setAnalysisOpen(false)} />}</div>
   const inspector = selectedItem && <FloatingInspector
-    title={selectedItem.type === 'trap' ? selectedItem.name : selectedItem.label}
-    eyebrow={selectedItem.type === 'trap' ? 'הגדרות מלכודת' : 'פרטי חדר'}
+    title={selectedItem.label}
+    eyebrow="פרטי חדר"
     onClose={closeInspector}
     className="builder-item-inspector"
     footer={<ActionFooter className="builder-inspector-actions"><button type="button" className="builder-inspector-close" onClick={closeInspector}>סגירה</button><button data-sound="gameplay" type="button" className="remove-option builder-inspector-delete" onClick={removeSelected}>מחיקת פריט</button><button type="button" className="save-button builder-inspector-save" onClick={saveCompound} disabled={!routeAnalysis.reachable}>{savedMessage ? 'נשמר' : 'שמירת המתחם'}</button></ActionFooter>}
   >{toolbar}</FloatingInspector>
 
   return <main className="builder-screen" dir="rtl">
+    {editor && <TrapDialog initial={editor} available={remaining + (editor.id ? spentBudget([editor]) : 0)}
+      onConfirm={confirmTrap} onCancel={() => setEditor(null)}
+      onDelete={() => { removeSelected(); setEditor(null) }} />}
     <header className="builder-topbar"><div className="builder-brand"><span className="builder-logo">⌂</span><span>I’M <b>HOME</b></span><i /> <span className="builder-location">עורך המתחם</span></div><div className="prototype-tag"><i /> סביבת בנייה · אבטיפוס</div><div className="builder-header-actions"><BuilderBudget budget={budget} remaining={remaining} spent={spent} compact /><button type="button" className="builder-tools-toggle" aria-expanded={toolbarOpen} aria-controls="builder-tools" onClick={() => setToolbarOpen((current) => !current)}>כלי בנייה</button><button className="home-button" onClick={onHome}><span>←</span> חזרה למסך הבית</button></div></header>
     <section className="builder-heading"><div><span className="builder-kicker">המתחם שלך / עריכה</span><h1>בונים את <em>הבית.</em></h1><p>תכננו את המרחב, השאירו מעבר פתוח, והגנו על מה שחשוב.</p></div><BuilderBudget budget={budget} remaining={remaining} spent={spent} /></section>
     <WorkspaceFrame className="builder-workspace" inspector={inspector}>

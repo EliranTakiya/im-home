@@ -280,3 +280,44 @@
   .builder-layout.ih-map-first-layout .builder-map-stack>.route-analysis-phone-landscape p{margin:3px 0 0;font-size:7px;line-height:1.2}
   .builder-layout.ih-map-first-layout .compound-grid .trap-mark{font-size:clamp(13px,calc(var(--map-cell-size) * .68),38px)}
 }
+.trap-dialog {
+  width: 96vw; height: 94dvh; max-width: 1350px; max-height: 880px;
+  padding: 0; margin: auto; overflow: hidden; color: #edf7ff;
+  background: radial-gradient(ellipse at top,#203448,#0b121e 70%);
+  border: 3px double #efc479; border-radius: 18px;
+  box-shadow: inset 0 0 0 4px #101f30, 0 20px 80px #000b;
+  font-size: clamp(14px,1.2vw,18px); color-scheme: dark;
+}
+.trap-dialog[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.trap-dialog::backdrop {background:#030815b8;backdrop-filter:blur(3px)}
+.trap-dialog :is(header,footer) {display:flex;align-items:center;gap:10px;padding:clamp(5px,1.6vh,18px) 2%}
+.trap-dialog header {background:linear-gradient(#303552,#15182c);border-bottom:1px solid #b89961;font-size:1.2em}
+.trap-dialog header strong {flex:1;text-align:center;padding-inline-start:54px}
+.trap-dialog strong {color:#ffd488;font-size:1.18em}
+.trap-columns {display:grid;direction:ltr;grid-template-columns:23% 49% 28%;border-block:1px solid #41576b}
+.trap-columns section {direction:rtl;overflow:auto;overscroll-behavior:contain;padding:clamp(8px,1.6vw,26px);background:#06101b66}
+.trap-columns section:nth-child(2) {background:#22344655;border-inline:1px solid #41576b}
+.trap-dialog :is(button,input,select,textarea) {
+  border:1px solid #455f76;border-radius:10px;color:inherit;background:#101f30;
+  font:inherit;min-height:44px;padding:7px 10px;min-width:0
+}
+.trap-dialog button {font-weight:bold;cursor:pointer;min-width:44px}
+.trap-dialog button:is(:hover,[aria-pressed=true]) {border-color:#91eaff;background:#183456;box-shadow:inset 0 0 12px #3386fa,0 0 8px #359bfe}
+.trap-columns button {display:flex;align-items:center;gap:8px;width:100%;margin-block:10px;text-align:right;flex-direction:row-reverse;justify-content:space-between}
+.trap-art {width:clamp(32px,4vw,60px);flex:none;color:#ffcb65;filter:drop-shadow(0 0 7px currentColor)}
+.art-gas {color:#92ef95}
+.art-door {color:#ff917d}
+.art-floor {color:#7ed8ff}
+.trap-preview {display:flex;align-items:center;gap:5%;background:radial-gradient(circle at 80%,#344e66,#0d1825 65%);border:1px solid #48627b;border-radius:12px;padding:4%}
+.trap-preview svg {order:1;width:34%;max-width:200px}
+.trap-dialog .trap-setting {display:grid;gap:5px;margin-top:12px;color:#c1d5e7;font-size:inherit}
+.trap-dialog .trap-setting :is(input,select,textarea) {width:100%;color:white}
+.trap-dialog footer button {flex:1;background:linear-gradient(#505c74,#283046);box-shadow:inset 0 2px 1px #ffffff44,0 3px 4px #0008;text-shadow:0 2px 2px #000;font-weight:bold}
+.trap-dialog footer button:first-child {background:linear-gradient(#498b30,#23541a);border-color:#94ed69}
+.trap-dialog footer button:disabled {opacity:.5;cursor:default}
+.trap-dialog footer button:nth-child(3),.trap-dialog header button {background:linear-gradient(#a73935,#601716);border-color:#ed7663}
+.trap-dialog footer button:not(:disabled):hover {filter:brightness(1.2)}
+@media(max-width:760px) {
+  .trap-columns button {flex-direction:column;padding:5px;text-align:center}
+  .trap-dialog .trap-setting select {padding-inline:2px}
+}
