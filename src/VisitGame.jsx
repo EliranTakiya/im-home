@@ -15,10 +15,15 @@ import { getRecentVisitEvents } from './visitJournal.js'
 import { ActionFooter, FloatingInspector, MapFirstLayout, MessageLayer, WorkspaceFrame } from './GameShell.jsx'
 import './VisitGame.css'
 import './VisitGameShell.css'
+import ManorView from './ManorView.jsx'
 
 const trapColors = { electric: '⚡', floor: '⌄', gas: '◉', door: '▣' }
 
-function VisitMap({ compound, visit, decor = [], material = '', guardian = null, ownerView = false }) {
+function VisitMap({ iso, ...props }) {
+  return iso ? <ManorView compound={props.compound} visit={props.visit} /> : <OriginalMap {...props} />
+}
+
+function OriginalMap({ compound, visit, decor = [], material = '', guardian = null, ownerView = false }) {
   const columns = compound.map.width
   const rows = compound.map.height
   const traps = useMemo(() => compound.items.filter((item) => item.type === 'trap'), [compound])
@@ -59,7 +64,7 @@ function VisitMap({ compound, visit, decor = [], material = '', guardian = null,
   </div>
 }
 
-function DirectionPad({ disabled, facing, onMove }) {
+function DirectionPad({ disabled, facing, onMove, iso }) {
   const facingLabels = { north: 'צפון', south: 'דרום', east: 'מזרח', west: 'מערב' }
   return <div className="visit-floating-controls">
     <div className="visit-control-heading"><span>תנועה</span><b>מבט {facingLabels[facing] ?? 'צפון'}</b></div>
@@ -69,7 +74,7 @@ function DirectionPad({ disabled, facing, onMove }) {
       <button data-sound="gameplay" disabled={disabled} onClick={() => onMove('backward')} aria-label="אחורה">↓<small>אחורה</small></button>
       <button data-sound="gameplay" disabled={disabled} onClick={() => onMove('right')} aria-label="ימינה">→<small>ימינה</small></button>
     </div>
-    <small className="visit-compass-hint">במפה: ↑ צפון · → מזרח · ↓ דרום · ← מערב</small>
+    <small className="visit-compass-hint">{iso ? 'במפה: ↗ צפון · ↘ מזרח · ↙ דרום · ↖ מערב' : 'במפה: ↑ צפון · → מזרח · ↓ דרום · ← מערב'}</small>
     <small className="visit-control-hint">חצים / WASD · בחרו כיוון כדי לחקור את המתחם</small>
   </div>
 }
@@ -118,6 +123,9 @@ function TrapDecisionDialog({ trap, tools, actionKind, disabled, onResolve }) {
 }
 export default function VisitGame({ compound, initialVisit, onHome, onRestart, isActive = true, challengeHouse = null, onChallengeResult }) {
   const [activeCompound, setActiveCompound] = useState(compound)
+  const [preview, setPreview] = useState(false)
+  const eligible = challengeHouse?.id === 'beginner-house'
+  const iso = eligible && preview
   const [visit, setVisit] = useState(() => {
     if (!challengeHouse) {
       const regularVisit = { ...initialVisit }
@@ -416,7 +424,9 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
     <WorkspaceFrame className="visit-workspace">
     <section className={`visit-layout ${visit.status === 'completed' ? 'visit-success' : ''}`}>
       <div className="visit-world-panel">
-        <div className="visit-panel-heading"><div><span>{challengeHouse ? `${challengeHouse.name} · בית אתגר` : `אורח #${visit.id.slice(-5)}`}</span><h2>{challengeHouse?.title ?? 'מבט על המתחם'}</h2></div><span className={`visit-live ${terminal ? 'visit-ended' : ''}`}><i /> {status}</span></div>
+        <div className="visit-panel-heading"><div><span>{challengeHouse ? `${challengeHouse.name} · בית אתגר` : `אורח #${visit.id.slice(-5)}`}</span><h2>{challengeHouse?.title ?? 'מבט על המתחם'}</h2></div>
+          {eligible && <button className="manor-switch" aria-pressed={iso} onClick={() => setPreview(value => !value)}>{iso ? '2D' : '2.5D'}</button>}
+          <span className={`visit-live ${terminal ? 'visit-ended' : ''}`}><i /> {status}</span></div>
         <div className="visit-hud" aria-label="מצב משחק">
           <div className={`visit-hud-item visit-hud-health ${latestDamage ? 'visit-hud-damaged' : ''}`}><span>חיים</span><b key={`health-${guest.health}-${guest.turns}`}>{guest.health}</b></div>
           <div className="visit-hud-item visit-hud-energy"><span>אנרגיה</span><b>{visit.spectator?.energy ?? 0}/{visit.spectator?.maxEnergy ?? 0}</b></div>
@@ -441,7 +451,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
           {nearbyTrapWarning && <div className="visit-perk-warning" role="status"><b>סכנה בקרבת מקום</b><span>Trap Warning מזהה מלכודת בטווח, בלי לחשוף את מיקומה.</span></div>}
           <MessageLayer messages={perkNotice ? [{ id: 'visit-perk-notice', text: perkNotice, type: 'status' }] : []} className="visit-perk-message-layer">{perkNotice && <button type="button" className="visit-message-dismiss" onClick={() => setPerkNotice('')} aria-label="סגירת הודעה">×</button>}</MessageLayer>
           <div className="visit-legend"><span><i className="legend-guest" /> אורח</span><span><i className="legend-trap" /> מלכודת ידועה</span><span><i className="legend-gas" /> אזור גז</span></div>
-        </div>} map={<VisitMap compound={activeCompound} visit={visit} decor={challengeHouse?.decor ?? []} material={challengeHouse?.theme?.grain} guardian={challengeHouse && visit.ownerMode === 'ai' ? visit.guardian : null} ownerView={!challengeHouse && visit.ownerMode === 'human'} />} endRail={<div className="visit-control-rail">
+        </div>} map={<VisitMap iso={iso} compound={activeCompound} visit={visit} decor={challengeHouse?.decor ?? []} material={challengeHouse?.theme?.grain} guardian={challengeHouse && visit.ownerMode === 'ai' ? visit.guardian : null} ownerView={!challengeHouse && visit.ownerMode === 'human'} />} endRail={<div className="visit-control-rail">
           {challengeHouse ? <section className="guardian-status-panel" aria-label="שומר הבית של אתגר המחשב">
             <div><span className="guardian-status-icon" aria-hidden="true">◆</span><div><b>בעל הבית: מחשב</b><small>{({ waiting: 'ממתין להזדמנות', present: 'נמצא במתחם', absent: 'לא יופיע בביקור הזה', retreated: 'נסוג מהמתחם' })[visit.guardian?.phase] ?? 'פעיל'}</small></div></div>
             <span className="guardian-locked-difficulty" aria-label="רמת קושי נעולה">{GUARDIAN_DIFFICULTIES[visit.guardian?.difficulty ?? 'normal']?.label ?? 'רגיל'} · קושי נעול</span>
@@ -449,7 +459,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
             <div><span className="guardian-status-icon" aria-hidden="true">⌂</span><div><b>{visit.ownerMode === 'human' ? 'בעל המתחם משתתף' : 'המתחם ללא שמירה אנושית'}</b><small>{visit.ownerMode === 'human' ? 'הבעלים מחובר ושולט ב־Host Perks.' : 'לא הופעל AI Guardian; הביקור מתנהל ללא בעלים.'}</small></div></div>
             <button className="owner-participation-toggle" disabled={terminal || visit.visitType === 'player-house'} onClick={() => setVisit((current) => current.visitType === 'regular' ? ({ ...current, ownerMode: current.ownerMode === 'human' ? 'absent' : 'human' }) : current)}>{visit.ownerMode === 'human' ? 'הבעלים עזב' : visit.visitType === 'player-house' ? 'הרשאות הבעלים אינן זמינות לאורח' : 'בעל הבית מצטרף'}</button>
           </section>}
-          <DirectionPad disabled={terminal || Boolean(visit.pendingAction)} facing={guest.facing ?? 'north'} onMove={moveGuest} />
+          <DirectionPad iso={iso} disabled={terminal || Boolean(visit.pendingAction)} facing={guest.facing ?? 'north'} onMove={moveGuest} />
           <section className="visit-live-journal" aria-label="יומן אירועים חי" aria-live="polite">
             <span className="visit-live-journal-heading">יומן משחק</span>
             {visit.events.length ? <ol>{getRecentVisitEvents(visit.events).map((entry, index) => {
