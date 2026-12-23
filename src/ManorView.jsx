@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import painting from './assets/graphics upgrade.png'
 import { startScene } from './manorMotion.js'
-import guestFront from './assets/guest-front.png'
 import './ManorView.css'
 
-export default function ManorView({compound,visit}) {
+export default function ManorView({compound,visit,resultRef}) {
   const canvas=useRef(null)
   const frame=useRef({})
   const drag=useRef(null)
@@ -20,15 +19,13 @@ export default function ManorView({compound,visit}) {
     let stop
     const current=frame.current
     current.zoom=3
-    const front=new Image()
     let cancelled=false
     image.src=painting
-    front.src=guestFront
-    Promise.all([image.decode(),front.decode()]).then(()=>{
-      if(!cancelled) stop=startScene(canvas.current,image,()=>current,front)
+    image.decode().then(()=>{
+      if(!cancelled) stop=startScene(canvas.current,image,()=>current,resultRef)
     }).catch(()=>{if(!cancelled) setError(true)})
     return ()=>{cancelled=true;stop?.()}
-  },[])
+  },[resultRef])
   function zoom(factor){
     const view=frame.current
     view.zoom=Math.max(1,Math.min(6,view.zoom*factor))

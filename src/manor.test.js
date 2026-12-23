@@ -19,10 +19,10 @@ test('manor projects every engine floor exactly once',()=>{
 
 test('drawing frames between visit commands leaves the entire engine replay unchanged',t=>{
   let frame
-  let lastImage, lastScale
+  let lastImage, transforms
   const brush=new Proxy({
     addColorStop(){},
-    scale(x){lastScale=x},
+    scale(x,y){transforms?.push([x,y])},
     drawImage(image){lastImage=image},
   },{get:(o,k)=>o[k]??(()=>brush)})
   const canvas={width:844,height:390,getContext:()=>brush}
@@ -58,7 +58,8 @@ test('drawing frames between visit commands leaves the entire engine replay unch
   assert.ok(visit.trapStates['b-gas'].triggered && visit.trapStates['b-door'].triggered)
   stop()
 
-  // Record the actual Canvas sprite and mirror transform after each turn.
+  // The rig turns in a shared offscreen layer. Front views draw a face,
+  // and the two left-facing views mirror the projected skeleton.
   visit=createVisit(compound)
   const disposePoses=startScene(canvas,{},()=>({visit,compound,zoom:3,pan:[0,0]}),{})
   let time=100
@@ -66,13 +67,14 @@ test('drawing frames between visit commands leaves the entire engine replay unch
   for(const facing of ['north','south','east','west']){
     visit={...visit,guest:{...visit.guest,facing}}
     frame(time)
+    transforms=[]
     frame(time+200)
-    poses.set(facing,{image:lastImage,mirror:lastScale<0})
+    poses.set(facing,{image:lastImage,mirror:transforms.some(([x])=>x<0),
+      front:transforms.some(([x,y])=>x>.9 && x<1 && y===1)})
     time+=400
   }
-  assert.notEqual(poses.get('north').image,poses.get('east').image)
-  assert.equal(poses.get('west').image,poses.get('north').image)
-  assert.equal(poses.get('south').image,poses.get('east').image)
+  assert.equal(new Set([...poses.values()].map(p=>p.image)).size,1)
+  assert.deepEqual([...poses.values()].map(p=>p.front),[false,true,true,false])
   assert.deepEqual([...poses.values()].map(p=>p.mirror),[false,true,false,true])
   disposePoses()
 

@@ -16,6 +16,11 @@
 }
 .visit-shell .manor-switch {font-size:14px; min-height:32px; min-width:58px}
 .manor strong {position:relative}
+.visit-shell[data-pad-side] .challenge-result-modal .ih-modal-header {position:relative}
+.visit-shell[data-pad-side] .guest-result-pose {
+  position:absolute; left:4%; top:50%; transform:translateY(-50%);
+  height:98%; width:auto; pointer-events:none;
+}
 
 .manor-preference {display:flex; align-items:center; gap:6px; font-size:11px; color:#f6dcac}
 .manor-preference select {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createChallengeCompound } from './challenges/houses.js'
 import { createVisit, advanceVisit } from './visitEngine.js'
 import { floorDirections, moveOnFloor } from './manorDirections.js'
-import { guestPose } from './manorMotion.js'
+import { guestPose } from './guestMotion.js'
 import { project } from './manor.js'
 
 const house = createChallengeCompound('beginner-house')

@@ -21,8 +21,8 @@ import { moveOnFloor } from './manorDirections.js'
 
 const trapColors = { electric: '⚡', floor: '⌄', gas: '◉', door: '▣' }
 
-function VisitMap({ iso, ...props }) {
-  return iso ? <ManorView compound={props.compound} visit={props.visit} /> : <OriginalMap {...props} />
+function VisitMap({ iso, resultRef, ...props }) {
+  return iso ? <ManorView resultRef={resultRef} compound={props.compound} visit={props.visit} /> : <OriginalMap {...props} />
 }
 
 function OriginalMap({ compound, visit, decor = [], material = '', guardian = null, ownerView = false }) {
@@ -128,6 +128,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   const [preview, setPreview] = useState(false)
   const eligible = challengeHouse?.id === 'beginner-house'
   const iso = eligible && preview
+  const guestResultRef = useRef(null)
   const [padSide, setPadSide] = useState(() => {
     try { return localStorage.getItem('manor-pad-side') === 'left' ? 'left' : 'right' }
     catch { return 'right' }
@@ -472,7 +473,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
           {!iso && legend}
           {iso && <ManorPad disabled={!isActive || terminal || Boolean(visit.pendingAction)}
             onMove={direction => performMove(direction, moveOnFloor)} />}
-        </div>} map={<VisitMap iso={iso} compound={activeCompound} visit={visit} decor={challengeHouse?.decor ?? []} material={challengeHouse?.theme?.grain} guardian={challengeHouse && visit.ownerMode === 'ai' ? visit.guardian : null} ownerView={!challengeHouse && visit.ownerMode === 'human'} />} endRail={<div className="visit-control-rail">
+        </div>} map={<VisitMap iso={iso} resultRef={guestResultRef} compound={activeCompound} visit={visit} decor={challengeHouse?.decor ?? []} material={challengeHouse?.theme?.grain} guardian={challengeHouse && visit.ownerMode === 'ai' ? visit.guardian : null} ownerView={!challengeHouse && visit.ownerMode === 'human'} />} endRail={<div className="visit-control-rail">
           {challengeHouse ? <section className="guardian-status-panel" aria-label="שומר הבית של אתגר המחשב">
             <div><span className="guardian-status-icon" aria-hidden="true">◆</span><div><b>בעל הבית: מחשב</b><small>{({ waiting: 'ממתין להזדמנות', present: 'נמצא במתחם', absent: 'לא יופיע בביקור הזה', retreated: 'נסוג מהמתחם' })[visit.guardian?.phase] ?? 'פעיל'}</small></div></div>
             <span className="guardian-locked-difficulty" aria-label="רמת קושי נעולה">{GUARDIAN_DIFFICULTIES[visit.guardian?.difficulty ?? 'normal']?.label ?? 'רגיל'} · קושי נעול</span>
@@ -550,7 +551,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
       </aside></FloatingInspector>}
     </WorkspaceFrame>
     {isActive && visit.pendingAction && <TrapDecisionDialog trap={pendingTrap} tools={pendingTools} actionKind={visit.pendingAction.kind} disabled={decisionSubmitting} onResolve={resolveTrapDecision} />}
-    {challengeHouse && terminal && <ChallengeResults house={challengeHouse} visit={visit} onReplay={onRestart} onHouses={() => onHome(visit)} />}
+    {challengeHouse && terminal && <ChallengeResults guestResultRef={iso ? guestResultRef : null} house={challengeHouse} visit={visit} onReplay={onRestart} onHouses={() => onHome(visit)} />}
   </main>
 }
 

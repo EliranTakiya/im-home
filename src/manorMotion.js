@@ -1,5 +1,7 @@
+import { createGuestMotion } from './guestMotion.js'
+import { createGuestPainter } from './guestArt.js'
 import { equipmentDetectsTrap } from './equipment.js'
-import { buildManor, glow, project, sprite, frontSprite } from './manor.js'
+import { buildManor, glow, project, sprite } from './manor.js'
 
 const clamp = x=>Math.max(0,Math.min(1,x))
 const colors={gas:'#9aff62',electric:'#56caff',door:'#ffa735',floor:'#ff4545'}
@@ -55,17 +57,9 @@ function hazard(c,img,trap,state,age,t,detected) {
   c.restore()
 }
 
-export function guestPose(facing) {
-  return {
-    front: facing==='south' || facing==='east',
-    flip: facing==='south' || facing==='west',
-    angle: ({north:-1,east:1,south:3,west:5}[facing]??-1)*Math.PI/4,
-  }
-}
-
-function actor(c,img,guardian,point,facing,t,stride,hit,interact,end,won,front,turn) {
+function drawGuardian(c,img,point,t,stride,interact,end,won) {
   const [x,y]=point
-  const color=guardian?'#ff302b':'#ffbf43'
+  const color='#ff302b'
   const jump=won?Math.abs(Math.sin(end*Math.PI*2))*32:0
   c.save()
   c.translate(x,y)
@@ -79,36 +73,22 @@ function actor(c,img,guardian,point,facing,t,stride,hit,interact,end,won,front,t
   c.fill()
   c.stroke()
   c.shadowBlur=0
-  if(!guardian){
-    c.save()
-    c.scale(1,.5)
-    c.rotate(turn.angle)
-    c.fillStyle='#fff1ae'
-    c.fill(new Path2D('M62 0L44 -12 48 0 44 12Z'))
-    c.restore()
-  }
   c.translate(0,3-Math.abs(stride)*7-jump+interact*9)
-  c.rotate(stride*.065+interact*.18-hit*.22+(won?0:end*1.35))
-  const h=(guardian?128:116)+Math.sin(t*.003)*2
-  if(guardian) sprite(c,img,'guardian',0,0,h,false,stride)
-  else {
-    const pose=guestPose(turn.progress<.5?turn.from:facing)
-    c.scale(1-.32*Math.sin(turn.progress*Math.PI),1)
-    sprite(c,pose.front?front:img,pose.front?'front':'guest',0,0,h,pose.flip,stride)
-  }
-  if(hit) glow(c,0,-60,78,'#ff302baa')
+  c.rotate(stride*.065+interact*.18+(won?0:end*1.35))
+  const h=128+Math.sin(t*.003)*2
+  sprite(c,img,'guardian',0,0,h,false,stride)
   if(won && end) glow(c,0,-h,60,color+'99')
   c.restore()
 }
 
-export function startScene(canvas,img,read,frontImage) {
+export function startScene(canvas,img,read,resultRef) {
   const c=canvas.getContext('2d')
   let {compound,visit}=read()
-  const front=frontSprite(frontImage)
-  const turn={from:visit.guest.facing,angle:guestPose(visit.guest.facing).angle,started:-Infinity}
+  const animateGuest=createGuestMotion(visit)
+  const paintGuest=createGuestPainter()
   let scene=buildManor(compound,img)
   let pos=project(visit.guest.position), camera=pos, zoom=1
-  let last=0,request,damage=-Infinity,interaction=-Infinity,finish=Infinity
+  let last=0,request,interaction=-Infinity,finish=Infinity
   let presence=visit.guardian?.phase==='present'?1:0
   const activations=new Map()
   let ratio=1
@@ -129,11 +109,6 @@ export function startScene(canvas,img,read,frontImage) {
       scene=buildManor(compound,img)
     }
     if(next.visit!==visit){
-      if(next.visit.guest.facing!==visit.guest.facing){
-        turn.from=visit.guest.facing
-        turn.started=t
-      }
-      if(next.visit.guest.health<visit.guest.health) damage=t
       if(next.visit.outcome!==visit.outcome) finish=t
       for(const [id,s] of Object.entries(next.visit.trapStates)){
         if(s.triggered && !visit.trapStates[id]?.triggered){
@@ -154,11 +129,6 @@ export function startScene(canvas,img,read,frontImage) {
     const focus=clamp((zoom-1)*2)
     const rise=Math.min(60,Math.max(0,(h/2-28*ratio)/scale-32))
     camera=camera.map((v,i)=>follow(v,[1072,600][i]*(1-focus)+(pos[i]+(i?-rise:0))*focus+next.pan[i]/scale,100))
-    const progress=clamp((t-turn.started)/165)
-    turn.progress=progress*progress*(3-2*progress)
-    const from=guestPose(turn.from).angle
-    const delta=guestPose(visit.guest.facing).angle-from
-    turn.angle=from+Math.atan2(Math.sin(delta),Math.cos(delta))*turn.progress
     c.setTransform(1,0,0,1,0,0)
     c.clearRect(0,0,w,h)
     c.setTransform(scale,0,0,scale,w/2-camera[0]*scale,h/2-camera[1]*scale)
@@ -204,10 +174,11 @@ export function startScene(canvas,img,read,frontImage) {
     if(presence>.01){
       const [x,y]=project(visit.entrance)
       c.globalAlpha=presence
-      actor(c,img,true,[x+46,y-58*(1-presence)],'west',t,Math.sin(t*.03)*(1-presence),0,gesture,end,!won)
+      drawGuardian(c,img,[x+46,y-58*(1-presence)],t,Math.sin(t*.03)*(1-presence),gesture,end,!won)
       c.globalAlpha=1
     }
-    actor(c,img,false,pos,visit.guest.facing,t,Math.sin(t*.034)*clamp(distance/15),1-clamp((t-damage)/440),gesture,end,won,front,turn)
+    const pose=animateGuest(visit,t)
+    paintGuest(c,pos,pose,resultRef?.current)
   }
   request=requestAnimationFrame(draw)
   return ()=>{cancelAnimationFrame(request);observer.disconnect()}
