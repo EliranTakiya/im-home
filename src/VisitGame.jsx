@@ -16,11 +16,12 @@ import { ActionFooter, FloatingInspector, MapFirstLayout, MessageLayer, Workspac
 import './VisitGame.css'
 import './VisitGameShell.css'
 import ManorView from './ManorView.jsx'
+import { moveOnFloor } from './manorDirections.js'
 
 const trapColors = { electric: '⚡', floor: '⌄', gas: '◉', door: '▣' }
 
-function VisitMap({ iso, ...props }) {
-  return iso ? <ManorView compound={props.compound} visit={props.visit} /> : <OriginalMap {...props} />
+function VisitMap({ iso, onFloorMove, ...props }) {
+  return iso ? <ManorView compound={props.compound} visit={props.visit} onMove={onFloorMove} /> : <OriginalMap {...props} />
 }
 
 function OriginalMap({ compound, visit, decor = [], material = '', guardian = null, ownerView = false }) {
@@ -166,9 +167,9 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   const decisionLockRef = useRef(null)
   const activatePerkRef = useRef(null)
   const terminal = visit.outcome !== 'active'
-  const performMove = useCallback((command) => {
+  const performMove = useCallback((command, advance = advanceVisit) => {
     const current = visitRef.current
-    const next = advanceVisit(activeCompound, current, command)
+    const next = advance(activeCompound, current, command)
     if (next === current) {
       audioManager.playSound('blocked', `${current.id}:blocked-input:${current.guest.turns}:${command}:${globalThis.performance?.now?.() ?? Date.now()}`)
       return
@@ -451,7 +452,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
           {nearbyTrapWarning && <div className="visit-perk-warning" role="status"><b>סכנה בקרבת מקום</b><span>Trap Warning מזהה מלכודת בטווח, בלי לחשוף את מיקומה.</span></div>}
           <MessageLayer messages={perkNotice ? [{ id: 'visit-perk-notice', text: perkNotice, type: 'status' }] : []} className="visit-perk-message-layer">{perkNotice && <button type="button" className="visit-message-dismiss" onClick={() => setPerkNotice('')} aria-label="סגירת הודעה">×</button>}</MessageLayer>
           <div className="visit-legend"><span><i className="legend-guest" /> אורח</span><span><i className="legend-trap" /> מלכודת ידועה</span><span><i className="legend-gas" /> אזור גז</span></div>
-        </div>} map={<VisitMap iso={iso} compound={activeCompound} visit={visit} decor={challengeHouse?.decor ?? []} material={challengeHouse?.theme?.grain} guardian={challengeHouse && visit.ownerMode === 'ai' ? visit.guardian : null} ownerView={!challengeHouse && visit.ownerMode === 'human'} />} endRail={<div className="visit-control-rail">
+        </div>} map={<VisitMap iso={iso} onFloorMove={direction => performMove(direction, moveOnFloor)} compound={activeCompound} visit={visit} decor={challengeHouse?.decor ?? []} material={challengeHouse?.theme?.grain} guardian={challengeHouse && visit.ownerMode === 'ai' ? visit.guardian : null} ownerView={!challengeHouse && visit.ownerMode === 'human'} />} endRail={<div className="visit-control-rail">
           {challengeHouse ? <section className="guardian-status-panel" aria-label="שומר הבית של אתגר המחשב">
             <div><span className="guardian-status-icon" aria-hidden="true">◆</span><div><b>בעל הבית: מחשב</b><small>{({ waiting: 'ממתין להזדמנות', present: 'נמצא במתחם', absent: 'לא יופיע בביקור הזה', retreated: 'נסוג מהמתחם' })[visit.guardian?.phase] ?? 'פעיל'}</small></div></div>
             <span className="guardian-locked-difficulty" aria-label="רמת קושי נעולה">{GUARDIAN_DIFFICULTIES[visit.guardian?.difficulty ?? 'normal']?.label ?? 'רגיל'} · קושי נעול</span>

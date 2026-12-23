@@ -1,5 +1,6 @@
 import { equipmentDetectsTrap } from './equipment.js'
 import { buildManor, glow, project, sprite } from './manor.js'
+import { floorAnchor } from './manorDirections.js'
 
 const clamp = x=>Math.max(0,Math.min(1,x))
 const colors={gas:'#9aff62',electric:'#56caff',door:'#ffa735',floor:'#ff4545'}
@@ -88,7 +89,7 @@ function actor(c,img,guardian,point,facing,t,stride,hit,interact,end,won) {
   c.restore()
 }
 
-export function startScene(canvas,img,read) {
+export function startScene(canvas,img,read,arrows) {
   const c=canvas.getContext('2d')
   let {compound,visit}=read()
   let scene=buildManor(compound,img)
@@ -96,8 +97,9 @@ export function startScene(canvas,img,read) {
   let last=0,request,damage=-Infinity,interaction=-Infinity,finish=Infinity
   let presence=visit.guardian?.phase==='present'?1:0
   const activations=new Map()
+  let ratio=1
   const observer=new ResizeObserver(()=>{
-    const ratio=Math.min(window.devicePixelRatio,2)
+    ratio=Math.min(window.devicePixelRatio,2)
     canvas.width=Math.round(canvas.clientWidth*ratio)
     canvas.height=Math.round(canvas.clientHeight*ratio)
   })
@@ -132,7 +134,13 @@ export function startScene(canvas,img,read) {
     zoom=follow(zoom,next.zoom,115)
     const scale=fit*zoom
     const focus=clamp((zoom-1)*2)
-    camera=camera.map((v,i)=>follow(v,[1072,600][i]*(1-focus)+(pos[i]+(i?-60:0))*focus+next.pan[i]/scale,100))
+    const rise=Math.min(60,Math.max(0,(h/2-28*ratio)/scale-32))
+    camera=camera.map((v,i)=>follow(v,[1072,600][i]*(1-focus)+(pos[i]+(i?-rise:0))*focus+next.pan[i]/scale,100))
+    if(arrows){
+      const anchor=floorAnchor(pos,camera,scale,w,h,ratio)
+      arrows.style.transform=`translate3d(${anchor.x}px,${anchor.y}px,0)`
+      arrows.style.setProperty('--spacing',`${anchor.spacing}px`)
+    }
     c.setTransform(1,0,0,1,0,0)
     c.clearRect(0,0,w,h)
     c.setTransform(scale,0,0,scale,w/2-camera[0]*scale,h/2-camera[1]*scale)
