@@ -19,7 +19,12 @@ test('manor projects every engine floor exactly once',()=>{
 
 test('drawing frames between visit commands leaves the entire engine replay unchanged',t=>{
   let frame
-  const brush=new Proxy({addColorStop(){}},{get:(o,k)=>o[k]??(()=>brush)})
+  let lastImage, lastScale
+  const brush=new Proxy({
+    addColorStop(){},
+    scale(x){lastScale=x},
+    drawImage(image){lastImage=image},
+  },{get:(o,k)=>o[k]??(()=>brush)})
   const canvas={width:844,height:390,getContext:()=>brush}
   const mocks={
     document:{createElement:()=>({...canvas})},
@@ -38,7 +43,7 @@ test('drawing frames between visit commands leaves the entire engine replay unch
   let visit=createVisit(compound,{visitType:'challenge',ownerMode:'ai'})
   visit.gameplayTimer={elapsedMs:0,runningSince:null}
   let control=structuredClone(visit)
-  const stop=startScene(canvas,{},()=>({visit,compound,zoom:3,pan:[0,0]}))
+  const stop=startScene(canvas,{},()=>({visit,compound,zoom:3,pan:[0,0]}),{})
   frame(20)
   const step=(house,state)=>state.pendingAction?resolvePendingTrap(house,state,true):advanceVisit(house,state)
   for(let i=1;i<=120 && control.outcome==='active';i++){
@@ -53,6 +58,24 @@ test('drawing frames between visit commands leaves the entire engine replay unch
   assert.ok(visit.trapStates['b-gas'].triggered && visit.trapStates['b-door'].triggered)
   stop()
 
+  // Record the actual Canvas sprite and mirror transform after each turn.
+  visit=createVisit(compound)
+  const disposePoses=startScene(canvas,{},()=>({visit,compound,zoom:3,pan:[0,0]}),{})
+  let time=100
+  const poses=new Map()
+  for(const facing of ['north','south','east','west']){
+    visit={...visit,guest:{...visit.guest,facing}}
+    frame(time)
+    frame(time+200)
+    poses.set(facing,{image:lastImage,mirror:lastScale<0})
+    time+=400
+  }
+  assert.notEqual(poses.get('north').image,poses.get('east').image)
+  assert.equal(poses.get('west').image,poses.get('north').image)
+  assert.equal(poses.get('south').image,poses.get('east').image)
+  assert.deepEqual([...poses.values()].map(p=>p.mirror),[false,true,false,true])
+  disposePoses()
+
   // Short fixtures exercise the two hazards avoided by the automatic route.
   for(const [x,y,id,outcome] of [[3,6,'b-floor','active'],[7,5,'b-electric','dead']]){
     visit=createVisit(compound,{visitType:'challenge',ownerMode:'ai'})
@@ -61,7 +84,7 @@ test('drawing frames between visit commands leaves the entire engine replay unch
     visit.guardian={phase:'present'}
     visit.gameplayTimer={elapsedMs:0,runningSince:null}
     control=structuredClone(visit)
-    const dispose=startScene(canvas,{},()=>({visit,compound,zoom:3,pan:[0,0]}))
+    const dispose=startScene(canvas,{},()=>({visit,compound,zoom:3,pan:[0,0]}),{})
     frame(30)
     const move=(house,state)=>{
       const next=advanceVisit(house,state,'forward')

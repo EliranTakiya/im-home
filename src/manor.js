@@ -36,7 +36,21 @@ const art = {
   door:[1013,332,134,222,'M1015 477 L1016 383 Q1069 285 1143 406 L1143 551Z'],
 }
 const sheets=new WeakMap()
+// Cache the front illustration at sprite resolution, anchored between the boots.
+export function frontSprite(image) {
+  const cut=document.createElement('canvas')
+  cut.width=192
+  cut.height=266
+  const brush=cut.getContext('2d')
+  brush.scale(.2,.2)
+  brush.translate(-30,-110)
+  brush.clip(new Path2D('M86 962 Q-10 750 144 679 L222 656 360 547 380 515 368 500 390 469 Q359 409 510 350 L410 203 Q412 166 452 177 L539 284 565 267 Q543 128 645 118 Q724 100 787 215 L767 315 851 447 830 486 880 602 935 817 909 872 862 889 854 794 770 638 786 858 748 739 767 901 707 960 753 1168 744 1184 783 1336 855 1399 753 1437 691 1410 665 1265 607 1150 598 1044 563 984 462 1116 469 1170 505 1248 449 1264 402 1231 355 1138 463 929 304 973 271 1042 188 987 176 917 125 880Z'))
+  brush.drawImage(image,0,0)
+  return cut
+}
+
 export function sprite(c,image,name,x,y,h,flip=false,stride=0) {
+  if(name==='front') return drawPose(c,image,name,x,y,h,flip,stride)
   const [u,v,w,height,path]=art[name]
   if(!sheets.has(image)) sheets.set(image,{})
   const sheet=sheets.get(image)
@@ -50,14 +64,18 @@ export function sprite(c,image,name,x,y,h,flip=false,stride=0) {
     brush.drawImage(image,0,0)
     sheet[name]=cut
   }
-  const cut=sheet[name]
+  drawPose(c,sheet[name],name,x,y,h,flip,stride)
+}
+
+function drawPose(c,cut,name,x,y,h,flip,stride) {
+  const {width:w,height}=cut
   c.save()
   c.translate(x,y)
   c.scale((flip?-1:1)*h/height,h/height)
-  c.translate(-w/2,-height)
+  c.translate(name==='front'?-114:-w/2,-height)
   if(stride){
-    const knee=name==='guest'?155:144
-    const split=name==='guest'?80:53
+    const knee=name==='front'?186:name==='guest'?155:144
+    const split=name==='front'?107:name==='guest'?80:53
     for(const side of [-1,1]){
       const left=side<0?0:split
       const width=side<0?split:w-split

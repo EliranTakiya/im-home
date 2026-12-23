@@ -1,6 +1,5 @@
 import { equipmentDetectsTrap } from './equipment.js'
-import { buildManor, glow, project, sprite } from './manor.js'
-import { floorAnchor } from './manorDirections.js'
+import { buildManor, glow, project, sprite, frontSprite } from './manor.js'
 
 const clamp = x=>Math.max(0,Math.min(1,x))
 const colors={gas:'#9aff62',electric:'#56caff',door:'#ffa735',floor:'#ff4545'}
@@ -56,7 +55,15 @@ function hazard(c,img,trap,state,age,t,detected) {
   c.restore()
 }
 
-function actor(c,img,guardian,point,facing,t,stride,hit,interact,end,won) {
+export function guestPose(facing) {
+  return {
+    front: facing==='south' || facing==='east',
+    flip: facing==='south' || facing==='west',
+    angle: ({north:-1,east:1,south:3,west:5}[facing]??-1)*Math.PI/4,
+  }
+}
+
+function actor(c,img,guardian,point,facing,t,stride,hit,interact,end,won,front,turn) {
   const [x,y]=point
   const color=guardian?'#ff302b':'#ffbf43'
   const jump=won?Math.abs(Math.sin(end*Math.PI*2))*32:0
@@ -75,7 +82,7 @@ function actor(c,img,guardian,point,facing,t,stride,hit,interact,end,won) {
   if(!guardian){
     c.save()
     c.scale(1,.5)
-    c.rotate(({north:-1,east:1,south:3,west:5}[facing]??-1)*Math.PI/4)
+    c.rotate(turn.angle)
     c.fillStyle='#fff1ae'
     c.fill(new Path2D('M62 0L44 -12 48 0 44 12Z'))
     c.restore()
@@ -83,15 +90,22 @@ function actor(c,img,guardian,point,facing,t,stride,hit,interact,end,won) {
   c.translate(0,3-Math.abs(stride)*7-jump+interact*9)
   c.rotate(stride*.065+interact*.18-hit*.22+(won?0:end*1.35))
   const h=(guardian?128:116)+Math.sin(t*.003)*2
-  sprite(c,img,guardian?'guardian':'guest',0,0,h,guardian?false:['west','south'].includes(facing),stride)
+  if(guardian) sprite(c,img,'guardian',0,0,h,false,stride)
+  else {
+    const pose=guestPose(turn.progress<.5?turn.from:facing)
+    c.scale(1-.32*Math.sin(turn.progress*Math.PI),1)
+    sprite(c,pose.front?front:img,pose.front?'front':'guest',0,0,h,pose.flip,stride)
+  }
   if(hit) glow(c,0,-60,78,'#ff302baa')
   if(won && end) glow(c,0,-h,60,color+'99')
   c.restore()
 }
 
-export function startScene(canvas,img,read,arrows) {
+export function startScene(canvas,img,read,frontImage) {
   const c=canvas.getContext('2d')
   let {compound,visit}=read()
+  const front=frontSprite(frontImage)
+  const turn={from:visit.guest.facing,angle:guestPose(visit.guest.facing).angle,started:-Infinity}
   let scene=buildManor(compound,img)
   let pos=project(visit.guest.position), camera=pos, zoom=1
   let last=0,request,damage=-Infinity,interaction=-Infinity,finish=Infinity
@@ -115,6 +129,10 @@ export function startScene(canvas,img,read,arrows) {
       scene=buildManor(compound,img)
     }
     if(next.visit!==visit){
+      if(next.visit.guest.facing!==visit.guest.facing){
+        turn.from=visit.guest.facing
+        turn.started=t
+      }
       if(next.visit.guest.health<visit.guest.health) damage=t
       if(next.visit.outcome!==visit.outcome) finish=t
       for(const [id,s] of Object.entries(next.visit.trapStates)){
@@ -136,11 +154,11 @@ export function startScene(canvas,img,read,arrows) {
     const focus=clamp((zoom-1)*2)
     const rise=Math.min(60,Math.max(0,(h/2-28*ratio)/scale-32))
     camera=camera.map((v,i)=>follow(v,[1072,600][i]*(1-focus)+(pos[i]+(i?-rise:0))*focus+next.pan[i]/scale,100))
-    if(arrows){
-      const anchor=floorAnchor(pos,camera,scale,w,h,ratio)
-      arrows.style.transform=`translate3d(${anchor.x}px,${anchor.y}px,0)`
-      arrows.style.setProperty('--spacing',`${anchor.spacing}px`)
-    }
+    const progress=clamp((t-turn.started)/165)
+    turn.progress=progress*progress*(3-2*progress)
+    const from=guestPose(turn.from).angle
+    const delta=guestPose(visit.guest.facing).angle-from
+    turn.angle=from+Math.atan2(Math.sin(delta),Math.cos(delta))*turn.progress
     c.setTransform(1,0,0,1,0,0)
     c.clearRect(0,0,w,h)
     c.setTransform(scale,0,0,scale,w/2-camera[0]*scale,h/2-camera[1]*scale)
@@ -189,7 +207,7 @@ export function startScene(canvas,img,read,arrows) {
       actor(c,img,true,[x+46,y-58*(1-presence)],'west',t,Math.sin(t*.03)*(1-presence),0,gesture,end,!won)
       c.globalAlpha=1
     }
-    actor(c,img,false,pos,visit.guest.facing,t,Math.sin(t*.034)*clamp(distance/15),1-clamp((t-damage)/440),gesture,end,won)
+    actor(c,img,false,pos,visit.guest.facing,t,Math.sin(t*.034)*clamp(distance/15),1-clamp((t-damage)/440),gesture,end,won,front,turn)
   }
   request=requestAnimationFrame(draw)
   return ()=>{cancelAnimationFrame(request);observer.disconnect()}

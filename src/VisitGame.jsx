@@ -15,13 +15,14 @@ import { getRecentVisitEvents } from './visitJournal.js'
 import { ActionFooter, FloatingInspector, MapFirstLayout, MessageLayer, WorkspaceFrame } from './GameShell.jsx'
 import './VisitGame.css'
 import './VisitGameShell.css'
+import ManorPad from './ManorPad.jsx'
 import ManorView from './ManorView.jsx'
 import { moveOnFloor } from './manorDirections.js'
 
 const trapColors = { electric: '⚡', floor: '⌄', gas: '◉', door: '▣' }
 
-function VisitMap({ iso, onFloorMove, ...props }) {
-  return iso ? <ManorView compound={props.compound} visit={props.visit} onMove={onFloorMove} /> : <OriginalMap {...props} />
+function VisitMap({ iso, ...props }) {
+  return iso ? <ManorView compound={props.compound} visit={props.visit} /> : <OriginalMap {...props} />
 }
 
 function OriginalMap({ compound, visit, decor = [], material = '', guardian = null, ownerView = false }) {
@@ -127,6 +128,17 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   const [preview, setPreview] = useState(false)
   const eligible = challengeHouse?.id === 'beginner-house'
   const iso = eligible && preview
+  const [padSide, setPadSide] = useState(() => {
+    try { return localStorage.getItem('manor-pad-side') === 'left' ? 'left' : 'right' }
+    catch { return 'right' }
+  })
+  function changePadSide(event) {
+    const side = event.target.value
+    setPadSide(side)
+    try { localStorage.setItem('manor-pad-side', side) }
+    catch { /* Keep the setting in memory when storage is unavailable. */ }
+  }
+  const legend = <div className="visit-legend"><span><i className="legend-guest" /> אורח</span><span><i className="legend-trap" /> מלכודת ידועה</span><span><i className="legend-gas" /> אזור גז</span></div>
   const [visit, setVisit] = useState(() => {
     if (!challengeHouse) {
       const regularVisit = { ...initialVisit }
@@ -420,12 +432,18 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   const theme = challengeHouse?.theme
   const themeStyle = theme ? { '--visit-theme-wall': theme.wall, '--visit-theme-room': theme.room, '--visit-theme-corridor': theme.corridor, '--visit-theme-floor': theme.floor, '--visit-theme-frame': theme.frame, '--visit-theme-lamp': theme.lamp, '--visit-theme-accent': theme.accent } : undefined
 
-  return <main className="visit-shell" data-challenge={Boolean(challengeHouse)} dir="rtl" style={themeStyle}>
+  return <main className="visit-shell" data-pad-side={iso ? padSide : undefined} data-challenge={Boolean(challengeHouse)} dir="rtl" style={themeStyle}>
     <header className="visit-header"><button className="visit-back" onClick={leaveVisit}>← למסך הבית</button><div><span className="visit-kicker">מצב משחק · ביקור חי</span><h1>הגנת המתחם</h1></div><div className="visit-seed">מפה v{visit.compoundVersion} <i /> ללא שינוי</div></header>
     <WorkspaceFrame className="visit-workspace">
     <section className={`visit-layout ${visit.status === 'completed' ? 'visit-success' : ''}`}>
       <div className="visit-world-panel">
         <div className="visit-panel-heading"><div><span>{challengeHouse ? `${challengeHouse.name} · בית אתגר` : `אורח #${visit.id.slice(-5)}`}</span><h2>{challengeHouse?.title ?? 'מבט על המתחם'}</h2></div>
+          {iso && legend}
+          {iso && <label className="manor-preference">צד הלוח
+            <select aria-label="צד לוח התנועה" value={padSide} onChange={changePadSide}>
+              <option value="right">ימין</option><option value="left">שמאל</option>
+            </select>
+          </label>}
           {eligible && <button className="manor-switch" aria-pressed={iso} onClick={() => setPreview(value => !value)}>{iso ? '2D' : '2.5D'}</button>}
           <span className={`visit-live ${terminal ? 'visit-ended' : ''}`}><i /> {status}</span></div>
         <div className="visit-hud" aria-label="מצב משחק">
@@ -451,8 +469,10 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
           </div>
           {nearbyTrapWarning && <div className="visit-perk-warning" role="status"><b>סכנה בקרבת מקום</b><span>Trap Warning מזהה מלכודת בטווח, בלי לחשוף את מיקומה.</span></div>}
           <MessageLayer messages={perkNotice ? [{ id: 'visit-perk-notice', text: perkNotice, type: 'status' }] : []} className="visit-perk-message-layer">{perkNotice && <button type="button" className="visit-message-dismiss" onClick={() => setPerkNotice('')} aria-label="סגירת הודעה">×</button>}</MessageLayer>
-          <div className="visit-legend"><span><i className="legend-guest" /> אורח</span><span><i className="legend-trap" /> מלכודת ידועה</span><span><i className="legend-gas" /> אזור גז</span></div>
-        </div>} map={<VisitMap iso={iso} onFloorMove={direction => performMove(direction, moveOnFloor)} compound={activeCompound} visit={visit} decor={challengeHouse?.decor ?? []} material={challengeHouse?.theme?.grain} guardian={challengeHouse && visit.ownerMode === 'ai' ? visit.guardian : null} ownerView={!challengeHouse && visit.ownerMode === 'human'} />} endRail={<div className="visit-control-rail">
+          {!iso && legend}
+          {iso && <ManorPad disabled={!isActive || terminal || Boolean(visit.pendingAction)}
+            onMove={direction => performMove(direction, moveOnFloor)} />}
+        </div>} map={<VisitMap iso={iso} compound={activeCompound} visit={visit} decor={challengeHouse?.decor ?? []} material={challengeHouse?.theme?.grain} guardian={challengeHouse && visit.ownerMode === 'ai' ? visit.guardian : null} ownerView={!challengeHouse && visit.ownerMode === 'human'} />} endRail={<div className="visit-control-rail">
           {challengeHouse ? <section className="guardian-status-panel" aria-label="שומר הבית של אתגר המחשב">
             <div><span className="guardian-status-icon" aria-hidden="true">◆</span><div><b>בעל הבית: מחשב</b><small>{({ waiting: 'ממתין להזדמנות', present: 'נמצא במתחם', absent: 'לא יופיע בביקור הזה', retreated: 'נסוג מהמתחם' })[visit.guardian?.phase] ?? 'פעיל'}</small></div></div>
             <span className="guardian-locked-difficulty" aria-label="רמת קושי נעולה">{GUARDIAN_DIFFICULTIES[visit.guardian?.difficulty ?? 'normal']?.label ?? 'רגיל'} · קושי נעול</span>

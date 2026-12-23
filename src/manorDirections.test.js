@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createChallengeCompound } from './challenges/houses.js'
 import { createVisit, advanceVisit } from './visitEngine.js'
-import { floorDirections, floorAnchor, moveOnFloor } from './manorDirections.js'
+import { floorDirections, moveOnFloor } from './manorDirections.js'
+import { guestPose } from './manorMotion.js'
 import { project } from './manor.js'
 
 const house = createChallengeCompound('beginner-house')
@@ -44,7 +45,12 @@ test('floor movement preserves walls, pending decisions, spectator blocks and tr
   assert.ok(expected.trapStates['b-electric'].triggered)
 })
 
-test('camera projection uses CSS pixels with nonoverlapping targets at overview zoom', () => {
-  assert.deepEqual(floorAnchor([50,60],[40,80],.4,1000,500,2),{x:252,y:121,spacing:50})
-  assert.deepEqual(floorAnchor([50,60],[40,80],3,1000,500,2),{x:265,y:95,spacing:96})
+test('four distinct sprite orientations match projected movement, including reversals', () => {
+  for (const {direction,dx,dy} of floorDirections) {
+    const pose=guestPose(direction)
+    assert.equal(pose.front,dy>0)
+    assert.equal(pose.flip,dx<0)
+    assert.equal(Math.sign(Math.cos(pose.angle)),Math.sign(dx))
+    assert.equal(Math.sign(Math.sin(pose.angle)),Math.sign(dy))
+  }
 })
