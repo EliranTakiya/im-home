@@ -1,0 +1,48 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createCamera } from './manorCamera.js'
+
+const bounds=[[0,2100],[0,1200]]
+test('dead zone, eased follow, manual pan lock and explicit recenter',()=>{
+  const lens=createCamera()
+  const frame=(x,y=650)=>lens.tick([x,y],535,267,bounds,16)
+  const start=frame(1000)
+  assert.deepEqual(frame(1030).center,start.center)
+  const next=frame(1300)
+  assert.ok(next.center[0]>1000 && next.center[0]<1300)
+  lens.down(1,[150,120])
+  lens.move(1,[210,120])
+  lens.up(1)
+  const held=frame(1300)
+  assert.equal(held.tracking,false)
+  assert.ok(held.center[0]<next.center[0])
+  assert.deepEqual(frame(700).center,held.center)
+  lens.focus()
+  for(let n=0;n<90;n++) frame(700)
+  assert.equal(frame(700).tracking,true)
+  assert.ok(Math.abs(frame(700).center[0]-700)<1)
+})
+
+test('pinch preserves its focal point, respects bounds and has no game input',()=>{
+  const lens=createCamera()
+  const guest=Object.freeze([1000,600])
+  const frame=()=>lens.tick(guest,370,398,bounds,16)
+  const start=frame()
+  lens.down(1,[120,180])
+  lens.down(2,[220,180])
+  lens.move(2,[290,180])
+  lens.up(2)
+  const zoom=frame()
+  assert.ok(zoom.scale>start.scale)
+  assert.ok(Math.abs(start.center[0]-15/start.scale-zoom.center[0]-20/zoom.scale)<.01)
+  lens.move(1,[-9000,180])
+  lens.up(1)
+  assert.ok(frame().center[0]<=2100-185/frame().scale)
+  lens.magnify(0)
+  for(let n=0;n<80;n++) frame()
+  assert.equal(frame().zoom,1)
+  assert.deepEqual(frame().center,[1050,600])
+  assert.equal(frame().tracking,false)
+  lens.focus()
+  assert.equal(frame().tracking,true)
+})

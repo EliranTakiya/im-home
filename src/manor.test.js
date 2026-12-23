@@ -26,11 +26,17 @@ test('drawing frames between visit commands leaves the entire engine replay unch
     drawImage(image){lastImage=image},
   },{get:(o,k)=>o[k]??(()=>brush)})
   const canvas={width:844,height:390,getContext:()=>brush}
+  const listeners=new Set()
+  let pending=0, disconnected=0
   const mocks={
-    document:{createElement:()=>({...canvas})},
-    requestAnimationFrame:callback=>{frame=callback},
-    cancelAnimationFrame:()=>{},
-    ResizeObserver:class {observe(){} disconnect(){}},
+    document:{
+      createElement:()=>({...canvas}),
+      addEventListener:(name,fn)=>{if(name==='visibilitychange') listeners.add(fn)},
+      removeEventListener:(name,fn)=>{if(name==='visibilitychange') listeners.delete(fn)},
+    },
+    requestAnimationFrame:callback=>{frame=callback;return ++pending},
+    cancelAnimationFrame:id=>{assert.equal(id,pending);frame=null},
+    ResizeObserver:class {observe(){} disconnect(){disconnected++}},
     Path2D:class {},
   }
   for(const [name,value] of Object.entries(mocks)){
@@ -45,6 +51,14 @@ test('drawing frames between visit commands leaves the entire engine replay unch
   let control=structuredClone(visit)
   const stop=startScene(canvas,{},()=>({visit,compound,zoom:3,pan:[0,0]}),{})
   frame(20)
+  assert.equal(listeners.size,1)
+  mocks.document.hidden=true
+  for(const listener of listeners) listener()
+  assert.equal(frame,null)
+  mocks.document.hidden=false
+  for(const listener of listeners) listener()
+  assert.equal(typeof frame,'function')
+  assert.deepEqual(visit,control)
   const step=(house,state)=>state.pendingAction?resolvePendingTrap(house,state,true):advanceVisit(house,state)
   for(let i=1;i<=120 && control.outcome==='active';i++){
     control=step(original,control)
@@ -57,6 +71,9 @@ test('drawing frames between visit commands leaves the entire engine replay unch
   assert.equal(control.outcome,'completed')
   assert.ok(visit.trapStates['b-gas'].triggered && visit.trapStates['b-door'].triggered)
   stop()
+  assert.equal(frame,null)
+  assert.equal(listeners.size,0)
+  assert.equal(disconnected,1)
 
   // The rig turns in a shared offscreen layer. Front views draw a face,
   // and the two left-facing views mirror the projected skeleton.
@@ -102,4 +119,6 @@ test('drawing frames between visit commands leaves the entire engine replay unch
     assert.equal(visit.outcome,outcome)
     dispose()
   }
+  assert.equal(listeners.size,0)
+  assert.equal(disconnected,4)
 })

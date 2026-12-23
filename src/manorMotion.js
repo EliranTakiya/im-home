@@ -1,84 +1,24 @@
+import { createCamera } from './manorCamera.js'
+import { createContactLight, createAtmosphere } from './manorLight.js'
+import { createGuardianPainter, guardianTimeline } from './manorGuardian.js'
 import { createGuestMotion } from './guestMotion.js'
 import { createGuestPainter } from './guestArt.js'
-import { equipmentDetectsTrap } from './equipment.js'
-import { buildManor, glow, project, sprite } from './manor.js'
+import { flashMs, paintTrap, trapVisual } from './manorTraps.js'
+import { buildManor, glow, project } from './manor.js'
 
 const clamp = x=>Math.max(0,Math.min(1,x))
-const colors={gas:'#9aff62',electric:'#56caff',door:'#ffa735',floor:'#ff4545'}
 
-function hazard(c,img,trap,state,age,t,detected) {
-  const [x,y]=project(trap)
-  const type=trap.trapType
-  const color=colors[type]
-  const burst=1-clamp(age/780)
-  const lift=Math.sin(burst*Math.PI)
-  c.save()
-  c.translate(x,y)
-  if(type==='gas' && (state?.gasTurnsRemaining || detected)){
-    const r=trap.effect?.radius??1
-    for(let i=-r;i<=r;i++) for(let j=-r;j<=r;j++)
-      glow(c,(i-j)*64,(i+j)*32,54,'#8aff4b55')
+// Estimate cadence before applying the cap, so a slow device can recover.
+export function frameBudget(){
+  let interval=16.7, previous, reduced=false
+  return t=>{
+    const delta=t-previous
+    previous=t
+    if(delta>0 && delta<180) interval+=.08*(delta-interval)
+    if(interval>24) reduced=true
+    if(interval<19) reduced=false
+    return reduced ? 31 : 15
   }
-  if(state?.triggered && !burst && !state.gasTurnsRemaining && !state.lockedTurnsRemaining && !state.requiresKey) c.globalAlpha=.44
-  glow(c,0,0,65+lift*66,color+'88')
-  c.strokeStyle=color
-  c.lineWidth=3
-  c.fillStyle='#110d20ca'
-  const plate=new Path2D('M-55 0L0 -27 55 0 0 27Z')
-  c.fill(plate)
-  c.stroke(plate)
-  if(type==='door') sprite(c,img,'door',0,12,70+lift*48)
-  else if(type==='floor'){
-    for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){
-      c.save()
-      c.translate((i-j)*15,(i+j)*8)
-      c.scale(1,1+lift*1.4)
-      c.fillStyle='#f0d6c3'
-      c.fill(new Path2D('M-5 3L0 -26 5 3Z'))
-      c.fillStyle='#685567'
-      c.fill(new Path2D('M0 3L0 -26 5 3Z'))
-      c.restore()
-    }
-  } else if(type==='electric'){
-    c.shadowColor=color
-    c.shadowBlur=9
-    c.lineWidth=4+lift*4
-    c.stroke(new Path2D('M6 -20L-11 2H3L-5 18 16 -4H2Z'))
-  } else {
-    for(let i=0;i<9;i++) glow(c,Math.sin(i*7+t*.003)*25,-(t/23+i*17)%47,24,'#aeff76aa')
-  }
-  if(burst) for(let i=0;i<26;i++){
-    const u=Math.cos(i*7)*(1-burst)*85
-    const v=-lift*(24+i*4)
-    glow(c,u,v,10,color)
-    c.fillStyle='white'
-    c.fillRect(u,v,2,4)
-  }
-  c.restore()
-}
-
-function drawGuardian(c,img,point,t,stride,interact,end,won) {
-  const [x,y]=point
-  const color='#ff302b'
-  const jump=won?Math.abs(Math.sin(end*Math.PI*2))*32:0
-  c.save()
-  c.translate(x,y)
-  c.fillStyle='#0c071bb0'
-  c.strokeStyle=color
-  c.shadowColor=color
-  c.shadowBlur=12
-  c.lineWidth=3
-  c.beginPath()
-  c.ellipse(0,0,39,18,0,0,7)
-  c.fill()
-  c.stroke()
-  c.shadowBlur=0
-  c.translate(0,3-Math.abs(stride)*7-jump+interact*9)
-  c.rotate(stride*.065+interact*.18+(won?0:end*1.35))
-  const h=128+Math.sin(t*.003)*2
-  sprite(c,img,'guardian',0,0,h,false,stride)
-  if(won && end) glow(c,0,-h,60,color+'99')
-  c.restore()
 }
 
 export function startScene(canvas,img,read,resultRef) {
@@ -86,34 +26,53 @@ export function startScene(canvas,img,read,resultRef) {
   let {compound,visit}=read()
   const animateGuest=createGuestMotion(visit)
   const paintGuest=createGuestPainter()
+  const atmosphere=createAtmosphere()
+  const contactLight=createContactLight()
   let scene=buildManor(compound,img)
-  let pos=project(visit.guest.position), camera=pos, zoom=1
-  let last=0,request,interaction=-Infinity,finish=Infinity
-  let presence=visit.guardian?.phase==='present'?1:0
+  let mapKey=JSON.stringify(compound.map)
+  const background=document.createElement('canvas')
+  const base=background.getContext('2d')
+  let previousView
+  let traps=compound.items.filter(item=>item.type==='trap')
+  const budget=frameBudget()
+  let pos=project(visit.guest.position)
+  const lens=read().camera ?? createCamera()
+  let last=0,request,finish=Infinity
+  const guardian=guardianTimeline(visit)
+  const paintGuardian=createGuardianPainter(img)
   const activations=new Map()
   let ratio=1
   const observer=new ResizeObserver(()=>{
-    ratio=Math.min(window.devicePixelRatio,2)
+    ratio=Math.min(window.devicePixelRatio || 1,2,Math.sqrt(2400000/Math.max(1,canvas.clientWidth*canvas.clientHeight)))
     canvas.width=Math.round(canvas.clientWidth*ratio)
     canvas.height=Math.round(canvas.clientHeight*ratio)
+    previousView=null
   })
   observer.observe(canvas)
   function draw(t){
     request=requestAnimationFrame(draw)
-    if(t-last<15 || !canvas.width || !canvas.height) return
+    const minimum=budget(t)
+    if(t-last<minimum || !canvas.width || !canvas.height) return
+    const quality=minimum>15 ? .5 : 1
     const dt=Math.min(64,t-last)
     last=t
     const next=read()
     if(next.compound!==compound){
       compound=next.compound
-      scene=buildManor(compound,img)
+      traps=compound.items.filter(item=>item.type==='trap')
+      // Runtime trap placement also clones the map. Reuse its architecture.
+      const key=JSON.stringify(compound.map)
+      if(key!==mapKey){
+        scene=buildManor(compound,img)
+        previousView=null
+        mapKey=key
+      }
     }
     if(next.visit!==visit){
       if(next.visit.outcome!==visit.outcome) finish=t
       for(const [id,s] of Object.entries(next.visit.trapStates)){
         if(s.triggered && !visit.trapStates[id]?.triggered){
           activations.set(id,t)
-          interaction=t
         }
       }
       visit=next.visit
@@ -123,16 +82,29 @@ export function startScene(canvas,img,read,resultRef) {
     const distance=Math.hypot(target[0]-pos[0],target[1]-pos[1])
     pos=distance>130?target:pos.map((v,i)=>follow(v,target[i],70))
     const {width:w,height:h}=canvas
-    const fit=Math.min(w/2144,h/1200)
-    zoom=follow(zoom,next.zoom,115)
-    const scale=fit*zoom
-    const focus=clamp((zoom-1)*2)
-    const rise=Math.min(60,Math.max(0,(h/2-28*ratio)/scale-32))
-    camera=camera.map((v,i)=>follow(v,[1072,600][i]*(1-focus)+(pos[i]+(i?-rise:0))*focus+next.pan[i]/scale,100))
+    const view=lens.tick(pos,w/ratio,h/ratio,scene.bounds,dt)
+    const {center:camera,zoom}=view
+    const scale=view.scale*ratio
     c.setTransform(1,0,0,1,0,0)
     c.clearRect(0,0,w,h)
-    c.setTransform(scale,0,0,scale,w/2-camera[0]*scale,h/2-camera[1]*scale)
-    c.drawImage(scene.layer,0,0)
+    const left=w/2-camera[0]*scale, top=h/2-camera[1]*scale
+    if(previousView && previousView.left===left && previousView.top===top && previousView.scale===scale){
+      if(!previousView.ready){
+        if(background.width!==w) background.width=w
+        if(background.height!==h) background.height=h
+        base.setTransform(1,0,0,1,0,0)
+        base.clearRect(0,0,w,h)
+        base.setTransform(scale,0,0,scale,left,top)
+        base.drawImage(scene.layer,0,0)
+        previousView.ready=true
+      }
+      c.drawImage(background,0,0)
+      c.setTransform(scale,0,0,scale,left,top)
+    }else{
+      previousView={left,top,scale}
+      c.setTransform(scale,0,0,scale,left,top)
+      c.drawImage(scene.layer,0,0)
+    }
     if(zoom<1.5){
       c.save()
       c.globalAlpha=clamp((1.5-zoom)*2)
@@ -149,37 +121,44 @@ export function startScene(canvas,img,read,resultRef) {
       }
       c.restore()
     }
-    c.globalCompositeOperation='lighter'
-    for(const [x,y] of scene.lights){
-      if(Math.abs(x-camera[0])>w/(2*scale)+100 || Math.abs(y-camera[1])>h/(2*scale)+100) continue
-      glow(c,x,y,86+8*Math.sin(t*.008+x),'#ff81153c')
-      glow(c,x,y,18,'#ffcc63ed')
-      for(let i=0;i<4;i++) glow(c,x+Math.sin(i+x+t*.002)*14,y-(t/30+x+i*13)%50,3,'#ffbf69bb')
-    }
-    c.globalCompositeOperation='source-over'
-    for(const trap of compound.items){
-      if(trap.type!=='trap') continue
+    const visible=(x,y,r)=>Math.abs(x-camera[0])<=w/(2*scale)+r && Math.abs(y-camera[1])<=h/(2*scale)+r
+    atmosphere(c,scene.lights,t,visible,quality)
+    for(const [id,time] of activations) if(t-time>=flashMs) activations.delete(id)
+    for(const trap of traps){
       const [x,y]=project(trap)
-      if(Math.abs(x-camera[0])>w/(2*scale)+260 || Math.abs(y-camera[1])>h/(2*scale)+260) continue
-      const state=visit.trapStates[trap.id]
-      const detected=equipmentDetectsTrap(visit.equipment,trap,visit.guest.position)
-      const age=t-(activations.get(trap.id)??-Infinity)
-      if(trap.visibility!=='hidden'||detected||age<780||state?.gasTurnsRemaining)
-        hazard(c,img,trap,state,age,t,detected)
+      if(!visible(x,y,trap.trapType==='gas'?128*(trap.effect?.radius??1)+85:160)) continue
+      const visual=trapVisual(trap,visit,t-(activations.get(trap.id)??-Infinity))
+      if(visual) paintTrap(c,img,trap,visual,t,quality)
     }
     const end=clamp((t-finish)/900)
     const won=visit.outcome==='completed'
-    presence=follow(presence,visit.guardian?.phase==='present'?1:0,170)
-    const gesture=Math.sin(clamp((t-interaction)/480)*Math.PI)
-    if(presence>.01){
-      const [x,y]=project(visit.entrance)
-      c.globalAlpha=presence
-      drawGuardian(c,img,[x+46,y-58*(1-presence)],t,Math.sin(t*.03)*(1-presence),gesture,end,!won)
-      c.globalAlpha=1
+    const [gx,gy]=project(visit.entrance)
+    const spirit=guardian(visit,t)
+    if(visible(gx+56,gy,210)){
+      if(spirit.visible) contactLight(c,scene.lights,gx+56,gy)
+      paintGuardian(c,gx+56,gy,t,spirit,end,!won)
     }
     const pose=animateGuest(visit,t)
+    if(!visible(...pos,205) && !resultRef?.current) return
+    contactLight(c,scene.lights,...pos,pose.lift)
+    if(pose.hit || pose.salute){
+      c.save()
+      c.globalAlpha=Math.max(pose.hit,pose.salute*.42)
+      glow(c,pos[0],pos[1]-48,107,pose.hit?'#ff34169a':'#ffd87a99')
+      c.restore()
+    }
     paintGuest(c,pos,pose,resultRef?.current)
   }
-  request=requestAnimationFrame(draw)
-  return ()=>{cancelAnimationFrame(request);observer.disconnect()}
+  function visibility(){
+    if(request!=null) cancelAnimationFrame(request)
+    request=document.hidden?null:requestAnimationFrame(draw)
+  }
+  document.addEventListener?.('visibilitychange',visibility)
+  visibility()
+  return ()=>{
+    document.removeEventListener?.('visibilitychange',visibility)
+    if(request!=null) cancelAnimationFrame(request)
+    observer.disconnect()
+    background.width=background.height=0
+  }
 }

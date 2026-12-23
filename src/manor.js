@@ -198,5 +198,10 @@ export function buildManor(compound,img) {
     }
     c.restore()
   }
-  return {layer,lights}
+  const positions=tiles.map(project)
+  const extent=(i,before,after)=>{
+    const values=positions.map(p=>p[i])
+    return [Math.min(...values)-before,Math.max(...values)+after]
+  }
+  return {layer,lights,bounds:[extent(0,99,99),extent(1,188,93)]}
 }
