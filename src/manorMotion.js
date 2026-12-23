@@ -21,11 +21,11 @@ export function frameBudget(){
   }
 }
 
-export function startScene(canvas,img,read,resultRef) {
+export function startScene(canvas,img,read,resultRef,guestImage) {
   const c=canvas.getContext('2d')
   let {compound,visit}=read()
   const animateGuest=createGuestMotion(visit)
-  const paintGuest=createGuestPainter()
+  const paintGuest=createGuestPainter(guestImage)
   const atmosphere=createAtmosphere()
   const contactLight=createContactLight()
   let scene=buildManor(compound,img)

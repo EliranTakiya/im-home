@@ -19,11 +19,14 @@ test('manor projects every engine floor exactly once',()=>{
 
 test('drawing frames between visit commands leaves the entire engine replay unchanged',t=>{
   let frame
-  let lastImage, transforms
+  let lastImage, transforms, cuts
   const brush=new Proxy({
     addColorStop(){},
     scale(x,y){transforms?.push([x,y])},
-    drawImage(image){lastImage=image},
+    drawImage(image,x,y,w,h){
+      lastImage=image
+      if(y===0 && h>400 && x>100) cuts?.push(x)
+    },
   },{get:(o,k)=>o[k]??(()=>brush)})
   const canvas={width:844,height:390,getContext:()=>brush}
   const listeners=new Set()
@@ -85,9 +88,10 @@ test('drawing frames between visit commands leaves the entire engine replay unch
     visit={...visit,guest:{...visit.guest,facing}}
     frame(time)
     transforms=[]
+    cuts=[]
     frame(time+200)
     poses.set(facing,{image:lastImage,mirror:transforms.some(([x])=>x<0),
-      front:transforms.some(([x,y])=>x>.9 && x<1 && y===1)})
+      front:cuts.some(x=>x<700)})
     time+=400
   }
   assert.equal(new Set([...poses.values()].map(p=>p.image)).size,1)

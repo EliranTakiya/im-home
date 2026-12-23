@@ -3,6 +3,36 @@ import assert from 'node:assert/strict'
 import { createCamera } from './manorCamera.js'
 
 const bounds=[[0,2100],[0,1200]]
+for(const [width,height] of [[370,398],[535,267],[260,205]]){
+  test(`reset restores fresh framing at ${width}×${height} after pan, pinch and zoom`,()=>{
+    const lens=createCamera()
+    const guest=Object.freeze([920,740])
+    const tick=()=>lens.tick(guest,width,height,bounds,16)
+    const initial=tick()
+    for(const factor of [1.8,.75,0]){
+      lens.magnify(factor)
+      for(let n=0;n<80;n++) tick()
+      lens.down(1,[80,80])
+      lens.move(1,[145,130])
+      lens.up(1)
+      const manual=tick()
+      assert.equal(manual.tracking,false)
+      lens.focus()
+      const first=tick()
+      assert.ok(first.zoom!==manual.zoom && first.zoom!==initial.zoom)
+      for(let n=0;n<100;n++) tick()
+      assert.deepEqual(tick(),initial)
+    }
+    lens.down(1,[40,60])
+    lens.down(2,[90,60])
+    lens.move(2,[155,60])
+    lens.focus()
+    lens.move(1,[0,0])
+    const rotated=()=>lens.tick(guest,height,width,bounds,16)
+    for(let n=0;n<100;n++) rotated()
+    assert.deepEqual(rotated(),createCamera().tick(guest,height,width,bounds,16))
+  })
+}
 test('dead zone, eased follow, manual pan lock and explicit recenter',()=>{
   const lens=createCamera()
   const frame=(x,y=650)=>lens.tick([x,y],535,267,bounds,16)

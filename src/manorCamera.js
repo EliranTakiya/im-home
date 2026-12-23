@@ -1,9 +1,10 @@
 const limit=(x,min,max)=>Math.max(min,Math.min(max,x))
 const ease=(a,b,dt)=>Math.abs(a-b)<.02 ? b : b+(a-b)*Math.exp(-dt/104)
+const defaultZoom=3
 
 // World-space center, CSS-pixel gestures. No visit, input dispatch or game timer.
 export function createCamera() {
-  let center, bounds, size, fit, zoom=3, goal=3, max=6
+  let center, bounds, size, fit, zoom=defaultZoom, goal=defaultZoom, max=6
   let tracking=true, recenter=false
   const pointers=new Map()
   const constrain=(v,i)=>{
@@ -16,7 +17,8 @@ export function createCamera() {
     size=[width,height]
     fit=Math.min(...rect.map(([lo,hi],i)=>size[i]/(hi-lo)))
     max=Math.min(6,height/(fit*220))
-    goal=limit(goal,1,max)
+    // Recompute the initial framing from this viewport, even during rotation.
+    goal=limit(recenter?defaultZoom:goal,1,max)
     zoom=limit(ease(zoom,goal,dt),1,max)
     const scale=fit*zoom
     const aim=[position[0],position[1]-65]
@@ -28,16 +30,16 @@ export function createCamera() {
       const desired=constrain(limit(v,aim[i]-dead,aim[i]+dead),i)
       return constrain(ease(v,desired,dt),i)
     })
-    if(recenter && aim.every((v,i)=>Math.abs(center[i]-constrain(v,i))<1)) recenter=false
+    if(recenter && zoom===goal && aim.every((v,i)=>center[i]===constrain(v,i))) recenter=false
     return {center,scale,zoom,tracking}
   }
   function focus(){
     pointers.clear()
     tracking=recenter=true
-    if(goal<1.6) goal=3
+    goal=defaultZoom
   }
   function magnify(factor){
-    tracking=false
+    tracking=recenter=false
     goal=limit(goal*factor,1,max)
   }
   function gesture(){
@@ -53,7 +55,7 @@ export function createCamera() {
     const start=gesture()
     pointers.set(id,p)
     const next=gesture()
-    tracking=false
+    tracking=recenter=false
     const before=fit*zoom
     goal=zoom=limit(zoom*next.span/start.span,1,max)
     // Hold the world point under the pinch midpoint while the fingers move.

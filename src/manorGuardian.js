@@ -1,3 +1,5 @@
+import {actorScale} from './manorScale.js'
+
 import { glow, sprite } from './manor.js'
 
 const clamp = x => Math.max(0,Math.min(1,x))
@@ -81,6 +83,7 @@ export function createGuardianPainter(image) {
     if(!visible && fade===1) return
     c.save()
     c.translate(x,y)
+    c.scale(actorScale,actorScale)
     // After retreat only embers remain, never a hidden character.
     if(fade<1){
       c.globalAlpha=1-fade

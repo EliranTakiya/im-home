@@ -1,15 +1,128 @@
-// Original Canvas artwork. All measurements use the same local rig units.
-// Palettes run from the unlit edge through the key light to the cool rim.
-export const expedition = {
-  coat: ['#080f20','#15306a','#3967a4','#9abfed'],
-  pants: ['#0c0d19','#272638','#494257','#887161'],
-  boot: ['#170f15','#422525','#77442a','#ce9265'],
-  hide: ['#2e1611','#703619','#b56a32','#ffc17a'],
-  brass: ['#66361c','#ba7630','#ffd077','#fff1bc'],
-  wrap: ['#381121','#92212c','#de4d30','#ff9f58'],
-  hair: ['#130f16','#322128','#5a3321','#ab7041'],
-  face: ['#713826','#bb663d','#f1aa70','#ffda90'],
-  roll: ['#0e2129','#20515b','#45918d','#ace0bb'],
+import {actorScale} from './manorScale.js'
+
+// Pivots and garment boundaries in the original 1536 × 1024 turnaround.
+// Both views share a waist origin and a projected ground between the soles.
+const front = {
+  waist:[420,500], floor:986,
+  coat:'M210 280L155 413 244 420 257 338 319 326 323 521 437 533 544 520 529 299 509 175 520 100 520 0 190 0Z',
+  near:{
+    shoulder:[316,228], elbow:[268,390], hip:[392,495], knee:[349,663],
+    sleeve:'M293 186Q380 194 355 300L313 394 234 408 239 348 266 282 270 204Z',
+    glove:'M239 367L317 389 297 461 300 501 334 566 328 590 335 620 237 620 221 428Z',
+    thigh:'M334 480L450 480L423 585 390 699 289 703 316 612Z',
+    boot:'M319 631L396 650 367 790 399 960 422 1016 253 1017 269 782Z',
+  },
+  far:{
+    shoulder:[513,225], elbow:[555,372], hip:[473,495], knee:[482,659],
+    sleeve:'M485 166L575 204 597 381 524 407 494 306Z',
+    glove:'M510 361L584 330 628 569 556 608 539 492Z',
+    thigh:'M430 468L530 455 537 591 507 694 427 692 433 589Z',
+    boot:'M435 635L525 636 519 802 608 916 592 972 421 967Z',
+  },
+}
+const rear = {
+  waist:[1101,500], floor:997,
+  coat:'M900 109L1002 0 1211 0 1221 172 1243 264 1198 370 1231 495 1097 521 984 500 997 456 960 437 921 349Z',
+  near:{
+    shoulder:[1216,241], elbow:[1244,401], hip:[1158,491], knee:[1162,674],
+    sleeve:'M1233 201Q1156 207 1188 320L1205 404 1298 425 1292 350 1252 212Z',
+    glove:'M1203 397L1286 373 1331 512 1301 614 1233 613 1253 495Z',
+    thigh:'M1085 488L1210 487 1223 681 1112 699Z',
+    boot:'M1114 648L1216 649 1214 886 1291 946 1277 1017 1110 1017Z',
+  },
+  far:{
+    shoulder:[974,260], elbow:[938,387], hip:[1044,495], knee:[1038,667],
+    sleeve:'M941 255L997 244 980 395 908 425 900 321Z',
+    glove:'M907 377L980 387 955 474 990 570 899 578Z',
+    thigh:'M1002 484L1114 484L1065 695 968 693Z',
+    boot:'M977 644L1074 648 1053 890 1081 924 1068 998 944 1002Z',
+  },
+}
+
+// Rasterize each independent garment once. The overlapping cuffs and folds
+// cover the pivots as the forearms and lower legs rotate.
+function prepareView(image,view){
+  function piece(mask){
+    const coords=mask.match(/\d+/g).map(Number)
+    const xs=coords.filter((_,i)=>i%2===0), ys=coords.filter((_,i)=>i%2)
+    const x=Math.min(...xs), y=Math.min(...ys)
+    const cut=document.createElement('canvas')
+    cut.width=Math.ceil((Math.max(...xs)-x)/2)
+    cut.height=Math.ceil((Math.max(...ys)-y)/2)
+    const b=cut.getContext('2d')
+    b.setTransform(.5,0,0,.5,-x/2,-y/2)
+    b.clip(new Path2D(mask))
+    b.drawImage(image,0,0)
+    return c=>c.drawImage(cut,x,y,cut.width*2,cut.height*2)
+  }
+  const limb=part=>({
+    ...part, sleeve:piece(part.sleeve), glove:piece(part.glove),
+    thigh:piece(part.thigh), boot:piece(part.boot),
+  })
+  return {...view,coat:piece(view.coat),near:limb(view.near),far:limb(view.far)}
+}
+
+function pivot(c,[x,y],angle){
+  c.translate(x,y)
+  c.rotate(angle)
+  c.translate(-x,-y)
+}
+
+function drawAdventurer(c,views,pose){
+  const {angle,breath,stride,swing,foot,hit,lift,salute,kneel}=pose
+  const depth=Math.sin(angle), dx=Math.cos(angle)
+  const view=depth>0?views.front:views.rear
+  const [x,y]=view.waist
+  const legHeight=64
+  const bob=3*stride+hit*4+kneel*30
+  c.save()
+  c.scale(dx<0?-1:1,1)
+  c.translate(0,-legHeight+ bob-lift)
+  // Use the original gait clock and projected forward/lateral axes.
+  const turn=Math.abs(dx)
+  const width=.158+.011*(1-turn)
+  function leg(part,side){
+    const raised=side===foot?stride:0
+    const step=side*swing
+    const bend=raised*.60+kneel*1.38
+    const thighAngle=-(step*.32+bend*.5)*turn
+    const shinAngle=bend*turn
+    // Project the hip-to-ankle chain so the planted sole stays on the floor.
+    const [hx,hy]=part.hip, [kx,ky]=part.knee
+    const reach=hy-y+(kx-hx)*Math.sin(thighAngle)+(ky-hy)*Math.cos(thighAngle)
+      +(view.floor-ky)*Math.cos(thighAngle+shinAngle)
+    const legScale=(legHeight-bob-7*raised+4*depth*step)/reach
+    c.save()
+    c.scale(width,legScale)
+    c.translate(-x,-y)
+    pivot(c,part.hip,thighAngle)
+    part.thigh(c)
+    pivot(c,part.knee,shinAngle)
+    part.boot(c)
+    c.restore()
+  }
+  function arm(part,side){
+    const reach=salute*(side<0 && view===views.front ? 2.55 : side<0 ? -2.45 : -.45)
+    c.save()
+    pivot(c,part.shoulder,side*swing*.39*turn+reach-kneel*.25+hit*.18)
+    part.sleeve(c)
+    pivot(c,part.elbow,-stride*.20+.16*reach-.34*hit)
+    part.glove(c)
+    c.restore()
+  }
+  leg(view.far,1)
+  leg(view.near,-1)
+  c.rotate(.055*stride-.22*hit+.61*kneel)
+  c.scale(width,.169+.003*breath)
+  c.translate(-x,-y)
+  arm(view.far,1)
+  if(view===views.front){
+    // The sleeve covers this side seam in the standing artwork.
+    shape(c,'M244 416L260 313 353 285 366 468 317 486 313 423Z','#31263a',null)
+  }
+  view.coat(c)
+  arm(view.near,-1)
+  c.restore()
 }
 
 const paths = new Map()
@@ -25,16 +138,6 @@ function shape(c, d, fill, edge = '#130d18', width = 1.1) {
   }
 }
 
-function shade(c, colors, x, width) {
-  const g = c.createLinearGradient(x,0,x+width,0)
-  g.addColorStop(0,colors[3])
-  g.addColorStop(.09,colors[2])
-  g.addColorStop(.45,colors[1])
-  g.addColorStop(.88,colors[0])
-  g.addColorStop(1,colors[2])
-  return g
-}
-
 function oval(c,x,y,w,h,color) {
   c.beginPath()
   c.ellipse(x,y,w,h,0,0,Math.PI*2)
@@ -42,179 +145,13 @@ function oval(c,x,y,w,h,color) {
   c.fill()
 }
 
-function link(c,a,b,radius,colors) {
-  c.save()
-  c.translate(...a)
-  const dx=b[0]-a[0], dy=b[1]-a[1]
-  c.rotate(Math.atan2(-dx,dy))
-  const length=Math.hypot(dx,dy)
-  c.lineCap='round'
-  c.beginPath()
-  c.moveTo(0,0)
-  c.lineTo(0,length)
-  c.lineWidth=2*radius+1.8
-  c.strokeStyle='#140f1a'
-  c.stroke()
-  c.lineWidth=2*radius
-  c.strokeStyle=shade(c,colors,-radius,2*radius)
-  c.stroke()
-  c.restore()
-}
-
-function band(c,a,b,fraction,width,colors) {
-  const dx=b[0]-a[0], dy=b[1]-a[1]
-  c.save()
-  c.translate(a[0]+fraction*dx,a[1]+fraction*dy)
-  c.rotate(Math.atan2(-dx,dy))
-  c.fillStyle=shade(c,colors,-width,2*width)
-  c.fillRect(-width,-1.8,2*width,3.6)
-  c.restore()
-}
-
-function backpack(c,p) {
-  shape(c,'M-16 -17 Q-14 -24 11 -20 L18 -14 17 12 Q12 19 -13 16 L-18 12Z',shade(c,p.hide,-18,36))
-  shape(c,'M-13 -12L11 -11 11 12 -13 13Z',shade(c,p.hide,-13,24))
-  shape(c,'M-16 -16L12 -15 13 -5 Q1 4 -15 -4Z',shade(c,p.hide,-16,29),'#f3ad61')
-  for(const x of [-11,6]){
-    c.fillStyle='#48241b'
-    c.fillRect(x,-18,3,32)
-    c.fillStyle='#ffcc7e'
-    c.fillRect(x-.5,-4,4,4)
-    c.fillStyle='#602b1b'
-    c.fillRect(x+.5,-3,2,2)
-  }
-  shape(c,'M-17 2L-9 3 -9 13 -17 12Z',shade(c,p.boot,-17,8))
-  link(c,[-16,-20],[15,-20],5.8,p.roll)
-  oval(c,-16,-20,5,5,'#9bc8b1')
-  oval(c,-16,-20,3.6,3.6,'#163638')
-  oval(c,-16,-20,2,2,'#57a29a')
-  for(const x of [-9,8]){
-    c.fillStyle='#5f321c'
-    c.fillRect(x,-26,3,12)
-    c.fillStyle='#d79652'
-    c.fillRect(x,-26,1,11)
-  }
-}
-
-function head(c,p,depth) {
-  // Swept dark hair, weathered cheeks, beard and brow.
-  shape(c,'M-12 5L-15 -5 -12 -14 -15 -16 -7 -15 -5 -20 2 -17 12 -18 10 -15 Q18 -12 12 1L7 10 -8 11Z',shade(c,p.hair,-14,29))
-  if(depth>-.29){
-    c.save()
-    c.translate((1-depth)*6,0)
-    c.scale(.7+depth*.3,1)
-    shape(c,'M-9 -9L9 -9 11 -1 14 3 10 4 9 10 3 14 -6 10 -10 2Z',shade(c,p.face,-10,24))
-    shape(c,'M-10 -5L-6 3 -1 6 5 4 10 6 9 11 3 15 -6 12 -10 6Z','#422023')
-    shape(c,'M-11 -2L-12 -11 -6 -16 12 -14 9 -10 1 -7 -5 -7 -7 -2Z',shade(c,p.hair,-12,24))
-    oval(c,-8,1,2.6,3.6,'#c47a4b')
-    shape(c,'M-5 -4L2 -2 2 0 -5 -2ZM5 -2L10 -4 10 -2 5 0Z','#2d1620',null)
-    oval(c,0,.2,1.7,.85,'#fff1d1')
-    oval(c,1,.2,.9,1,'#17131a')
-    oval(c,8,0,1,.8,'#251521')
-    shape(c,'M4 0L7 4 3 3Z','#ffbd77',null)
-    shape(c,'M1 8L7 7 5 9Z','#f3a16d',null)
-    c.restore()
-  }else{
-    shape(c,'M-12 -10Q-4 -13 8 -15L-3 -10 -9 -5 1 -9 -7 -2Z','#77432e',null)
-    oval(c,10,2,2.5,4,'#c07850')
-  }
-  shape(c,'M-13 -11L-7 -16 3 -16 -4 -14Z','#e6a269',null)
-}
-
-function torso(c,p,pose,dx,depth) {
-  const {breath,stride,hit,kneel}=pose
-  c.save()
-  c.translate(0,-20-breath)
-  c.rotate(.06+stride*.075+hit*-.28+kneel*.58)
-  const pack=()=>{
-    c.save()
-    c.translate(-dx*19, -3+stride*2)
-    c.scale(.55+Math.abs(depth)*.45,1)
-    c.rotate(-.1)
-    backpack(c,p)
-    c.restore()
-  }
-  if(depth>=0) pack()
-  shape(c,'M-17 -19Q-12 -28 9 -25L18 -18 13 9 17 28 2 32 -1 26 -6 31 -19 26 -13 6Z',shade(c,p.coat,-18,36))
-  shape(c,'M-17 23Q-2 30 16 24L16 26Q0 32 -18 25Z','#e0ad60',null)
-  if(depth>=0){
-    shape(c,'M-12 -21L-8 -23 9 6 5 8Z',shade(c,p.hide,-12,20))
-    shape(c,'M13 -20L16 -16 -9 8 -13 6Z',shade(c,p.hide,-13,29))
-    shape(c,'M0 -4L5 -9 10 -4 5 1Z','#d99b40')
-    oval(c,5,-4,2,2,'#fff4b7')
-  }
-  shape(c,'M-15 8Q0 12 14 8L15 15Q0 19 -16 14Z',shade(c,p.boot,-15,30))
-  shape(c,'M1 10H10V16H1Z','#f5bd66')
-  shape(c,'M3 11H8V14H3Z','#694124',null)
-  shape(c,'M-15 9L-5 11 -6 21 -17 19Z',shade(c,p.hide,-16,11))
-  oval(c,-11,14,1.4,1.4,'#ffe39a')
-  if(depth<0) pack()
-  c.save()
-  c.translate(2,-31+hit*3+kneel*6)
-  c.rotate(-.04+hit*.23+kneel*.32)
-  head(c,p,depth)
-  c.restore()
-  shape(c,'M-14 -26 Q0 -20 14 -24L12 -16 4 -12 -15 -20Z',shade(c,p.wrap,-15,30))
-  shape(c,'M-12 -23L-24 -19 -30 -9 -20 -13 -13 -17Z',p.wrap[2])
-  c.restore()
-}
-
-// Local forward/lateral distances project onto a 2:1 isometric floor.
-// Separate joints allow the near arm to pass in front of the pack.
-export function drawAdventurer(c,pose,p=expedition) {
-  const {angle,breath,swing,stride,foot,lift,kneel,hit,salute}=pose
-  const dx=Math.abs(Math.cos(angle)), depth=Math.sin(angle)
-  const hipY=-69-lift+stride*3+kneel*32+hit*4
-  const point=(lateral,forward,y)=>[
-    lateral*depth+forward*dx,
-    hipY+y+(forward*depth-lateral*dx)*.5,
-  ]
-  c.save()
-  c.scale(Math.cos(angle)<0?-1:1,1)
-  const leg=side=>{
-    const up=side===foot?stride*14:0
-    const hip=point(side*8,0,0)
-    const knee=point(side*9,4+side*swing*10+up*.7+14*kneel,30-up*.46)
-    const ankle=point(side*10,side*(3+swing*20)-kneel*15,61-up-kneel*32-stride*3-hit*4)
-    const toe=[ankle[0]+dx*11,ankle[1]+3+depth*5]
-    link(c,hip,knee,8.3,p.pants)
-    link(c,knee,ankle,6.5,p.boot)
-    band(c,knee,ankle,.18,7.7,p.hide)
-    band(c,knee,ankle,.76,6.7,p.hide)
-    link(c,[ankle[0],ankle[1]+3],[toe[0],toe[1]+2],5.8,p.pants)
-    link(c,ankle,toe,5.6,p.boot)
-    band(c,ankle,toe,.48,5.8,p.hide)
-  }
-  const arm=side=>{
-    const reach=side===-1?salute:salute*.28
-    const shoulder=point(side*17,3+21*kneel-10*hit,-39-breath+8*kneel)
-    const elbow=point(side*(21+reach*10),-3-side*swing*10+26*kneel,-17-32*reach+7*kneel)
-    const wrist=point(side*(20+10*reach),5-side*swing*21+27*kneel+hit*8,3-73*reach-8*hit)
-    link(c,shoulder,elbow,6.9,p.coat)
-    band(c,shoulder,elbow,.3,7.7,p.brass)
-    link(c,elbow,wrist,5.1,p.boot)
-    band(c,elbow,wrist,.23,6,p.hide)
-    band(c,elbow,wrist,.8,5.6,p.brass)
-    oval(c,...wrist,5.8,6.7,shade(c,p.boot,wrist[0]-6,12))
-    oval(c,wrist[0]+3,wrist[1]-2,2,3,p.hide[2])
-  }
-  leg(1)
-  leg(-1)
-  arm(1)
-  c.save()
-  c.translate(0,hipY)
-  torso(c,p,pose,dx,depth)
-  c.restore()
-  arm(-1)
-  c.restore()
-}
-
 // A single high-resolution transparent surface is reused by both the map
 // and the results medal. No second clock or input listener is needed.
-export function createGuestPainter(outfit=expedition) {
+export function createGuestPainter(image) {
+  const views={front:prepareView(image,front),rear:prepareView(image,rear)}
   const layer=document.createElement('canvas')
-  layer.width=264
-  layer.height=408
+  layer.width=320
+  layer.height=496
   const brush=layer.getContext('2d')
   let previous
   return (c,[x,y],pose,result)=>{
@@ -224,15 +161,15 @@ export function createGuestPainter(outfit=expedition) {
       previous[key] !== (key==='breath'?breath:pose[key]))
     if(changed){
       previous={...pose,breath}
-      brush.setTransform(2,0,0,2,132,372)
-      brush.clearRect(-66,-186,132,204)
+      brush.setTransform(2,0,0,2,160,448)
+      brush.clearRect(-80,-224,160,248)
       brush.save()
       brush.lineJoin='round'
-      drawAdventurer(brush,previous,outfit)
+      drawAdventurer(brush,views,previous)
       if(hit>0){
         brush.globalCompositeOperation='source-atop'
         brush.fillStyle=`rgba(255,78,43,${hit*.74})`
-        brush.fillRect(-66,-186,132,204)
+        brush.fillRect(-80,-224,160,248)
         brush.globalCompositeOperation='source-over'
         for(let i=0;i<8;i++){
           const a=i*Math.PI/4
@@ -249,6 +186,7 @@ export function createGuestPainter(outfit=expedition) {
     }
     c.save()
     c.translate(x,y)
+    c.scale(actorScale,actorScale)
     c.save()
     c.translate(5+stride*3,3)
     c.scale(1+lift*.009+kneel*.22,.46)
@@ -270,12 +208,12 @@ export function createGuestPainter(outfit=expedition) {
     c.rotate(angle)
     shape(c,'M62 0L44 -12 48 0 44 12Z','#fff1ae',null)
     c.restore()
-    c.drawImage(layer,-66,-186,132,204)
+    c.drawImage(layer,-80,-224,160,248)
     c.restore()
     if(result && changed){
       const target=result.getContext('2d')
       target.clearRect(0,0,result.width,result.height)
-      target.drawImage(layer,0,0)
+      target.drawImage(layer,0,0,result.width,result.height)
     }
   }
 }

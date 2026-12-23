@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import painting from './assets/graphics upgrade.png'
+import explorer from './assets/guest-expedition.png'
 import { startScene } from './manorMotion.js'
 import { createCamera } from './manorCamera.js'
 import './ManorView.css'
@@ -15,13 +16,15 @@ function ManorView({compound,visit,resultRef}) {
   },[compound,visit])
   useEffect(()=>{
     const image=new Image()
+    const guest=new Image()
     let stop
     const current=frame.current
     current.camera=camera
     let cancelled=false
     image.src=painting
-    image.decode().then(()=>{
-      if(!cancelled) stop=startScene(canvas.current,image,()=>current,resultRef)
+    guest.src=explorer
+    Promise.all([image.decode(),guest.decode()]).then(()=>{
+      if(!cancelled) stop=startScene(canvas.current,image,()=>current,resultRef,guest)
     }).catch(()=>{if(!cancelled) setError(true)})
     return ()=>{cancelled=true;stop?.()}
   },[resultRef,camera])
@@ -43,7 +46,7 @@ function ManorView({compound,visit,resultRef}) {
       <button aria-label="הקטנה" onClick={()=>camera.magnify(.75)}>−</button>
       <button aria-label="כל הבית" onClick={()=>camera.magnify(0)}>⌂</button>
       <button aria-label="הגדלה" onClick={()=>camera.magnify(1.333)}>+</button>
-      <button aria-label="מרכוז ומעקב אחר האורח" title="מרכוז ומעקב" onClick={camera.focus}>◎</button>
+      <button aria-label="איפוס המצלמה ומעקב אחר האורח" title="איפוס מצלמה" onClick={camera.focus}>◎</button>
     </div>
   </div>
 }
