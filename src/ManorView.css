@@ -155,15 +155,6 @@
     grid-area:pad; margin:0; justify-self:center; grid-template-rows:repeat(2,1fr);
   }
   .visit-shell[data-pad-side] .visit-action-rail .manor-pad button {height:100%}
-  .visit-shell[data-pad-side] .visit-action-rail :is(.visit-perk-warning,.visit-perk-message-layer) {
-    grid-column:1/-1; position:relative; margin:0; font-size:11px;
-  }
-  .visit-shell[data-pad-side] .visit-perk-message-layer .ih-message {
-    padding:6px; padding-inline-end:50px; min-height:44px; font-size:11px;
-  }
-  .visit-shell[data-pad-side] .visit-action-rail .visit-message-dismiss {
-    height:36px; min-height:36px; width:36px; font-size:18px;
-  }
 }
 @media (orientation:portrait) and (max-width:760px) and (max-height:680px) {
   .visit-shell[data-pad-side] {--pad-gap:3px}

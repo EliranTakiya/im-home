@@ -81,7 +81,7 @@ test('visit inspectors float over a single-column workspace without overriding t
   assert.match(source, /<WorkspaceFrame className="visit-workspace">/)
   assert.match(source, /<FloatingInspector title="תיק הציוד"/)
   assert.match(source, /<FloatingInspector title="נתוני ביקור ויכולות"/)
-  assert.match(source, /<MessageLayer messages=\{perkNotice/)
+  assert.match(source, /<VisitNotifications warning=\{nearbyTrapWarning\} notice=\{perkNotice\}/)
   assert.match(shellStyles, /\.visit-layout\{grid-template-columns:minmax\(0,1fr\)/)
   assert.match(source, /startRail=\{<div className="visit-action-rail">/)
   assert.match(source, /endRail=\{<div className="visit-control-rail">/)

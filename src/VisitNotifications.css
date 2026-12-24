@@ -1,0 +1,100 @@
+/* Fixed outside the visit rails: the layer cannot participate in grid/flex
+   sizing, extend scrollable content, or become a touch/drag target. */
+.visit-notification-overlay {
+  position: fixed;
+  z-index: 100;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: clip;
+  pointer-events: none;
+}
+
+.visit-notification-overlay .visit-notification-card {
+  position: absolute;
+  margin: 0;
+  max-width: 100%;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 160ms ease, visibility 160ms;
+  overflow-wrap: anywhere;
+}
+
+.visit-notification-overlay .visit-notification-card[data-visible="true"][data-placed="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 160ms ease, visibility 0s;
+}
+
+.visit-notification-overlay .visit-perk-warning {
+  padding: 6px;
+  border-radius: 6px;
+  line-height: 1.35;
+}
+
+.visit-notification-overlay .visit-perk-warning[data-narrow="true"] {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.visit-notification-overlay .visit-perk-message-layer {
+  position: relative;
+  inset: auto;
+  display: block;
+  margin: 0;
+  pointer-events: none;
+}
+
+.visit-notification-overlay .ih-message {
+  width: 100%;
+  padding: 7px 8px;
+  padding-inline-end: 42px;
+  min-height: 38px;
+  font-size: 8px;
+  pointer-events: none;
+}
+
+/* Keep the existing dismiss action, but only its button receives input. */
+.visit-notification-overlay .visit-message-dismiss {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 4px;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #ffffff25;
+  border-radius: 6px;
+  background: #ffffff0b;
+  color: #f0e7d5;
+  font-size: 21px;
+  cursor: pointer;
+  pointer-events: none;
+}
+
+.visit-notification-overlay [data-visible="true"][data-placed="true"] .visit-message-dismiss {
+  pointer-events: auto;
+}
+
+.visit-notification-overlay .visit-perk-warning[data-compact="true"] {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px;
+  line-height: 1.15;
+  text-align: center;
+  background: linear-gradient(#ff704817, #ff704817), #171914;
+}
+.visit-notification-overlay .visit-perk-warning[data-compact="true"] > b,
+.visit-notification-overlay .visit-perk-warning[data-compact="true"] > span { font-size: 8px; }
+.visit-notification-overlay [data-compact="true"] .ih-message { padding: 3px; padding-inline-end: 23px; line-height: 1.1; min-height: 25px; }
+.visit-notification-overlay [data-compact="true"] .visit-message-dismiss { width: 20px; height: 20px; inset-inline-end: 2px; font-size: 15px; }
+
+@media (orientation: portrait) and (max-width: 760px) {
+  .visit-notification-overlay .visit-perk-warning:not([data-compact="true"]) { gap: 3px; }
+  .visit-shell[data-pad-side] .visit-notification-overlay .visit-perk-message-layer .ih-message { font-size: 11px; min-height: 38px; }
+  .visit-shell[data-pad-side] .visit-notification-overlay [data-compact="true"] .ih-message { font-size: 8px; min-height: 25px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .visit-notification-overlay .visit-notification-card { transition: none; }
+}

@@ -12,9 +12,10 @@ import { createGuardianState, evaluateGuardian, guardianAllowedForVisit, humanOw
 import { elapsedGameplayMs, formatGameplayTime, pauseGameplayTimer, resumeGameplayTimer } from './gameTimer.js'
 import { createVisitTrapPlacement, legalVisitTrapTiles } from './trapPlacement.js'
 import { getRecentVisitEvents } from './visitJournal.js'
-import { ActionFooter, FloatingInspector, MapFirstLayout, MessageLayer, WorkspaceFrame } from './GameShell.jsx'
+import { ActionFooter, FloatingInspector, MapFirstLayout, WorkspaceFrame } from './GameShell.jsx'
 import './VisitGame.css'
 import './VisitGameShell.css'
+import VisitNotifications from './VisitNotifications.jsx'
 import ManorPad from './ManorPad.jsx'
 import ManorView from './ManorView.jsx'
 import { moveOnFloor } from './manorDirections.js'
@@ -468,8 +469,6 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
               : <button data-sound="gameplay" className="visit-hud-step" disabled={Boolean(visit.pendingAction)} onClick={() => moveGuest('forward')}>התקדם צעד קדימה</button>}
             <button className="visit-hud-inspector-button" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)}>נתוני ביקור ויכולות</button>
           </div>
-          {nearbyTrapWarning && <div className="visit-perk-warning" role="status"><b>סכנה בקרבת מקום</b><span>Trap Warning מזהה מלכודת בטווח, בלי לחשוף את מיקומה.</span></div>}
-          <MessageLayer messages={perkNotice ? [{ id: 'visit-perk-notice', text: perkNotice, type: 'status' }] : []} className="visit-perk-message-layer">{perkNotice && <button type="button" className="visit-message-dismiss" onClick={() => setPerkNotice('')} aria-label="סגירת הודעה">×</button>}</MessageLayer>
           {!iso && legend}
           {iso && <ManorPad disabled={!isActive || terminal || Boolean(visit.pendingAction)}
             onMove={direction => performMove(direction, moveOnFloor)} />}
@@ -550,6 +549,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
         </details>
       </aside></FloatingInspector>}
     </WorkspaceFrame>
+    <VisitNotifications warning={nearbyTrapWarning} notice={perkNotice} iso={iso} onDismiss={() => setPerkNotice('')} />
     {isActive && visit.pendingAction && <TrapDecisionDialog trap={pendingTrap} tools={pendingTools} actionKind={visit.pendingAction.kind} disabled={decisionSubmitting} onResolve={resolveTrapDecision} />}
     {challengeHouse && terminal && <ChallengeResults guestResultRef={iso ? guestResultRef : null} house={challengeHouse} visit={visit} onReplay={onRestart} onHouses={() => onHome(visit)} />}
   </main>
