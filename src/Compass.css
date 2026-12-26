@@ -1,0 +1,97 @@
+/* Fit the artifact inside the existing rails. The wheel has its own square
+   coordinate system even when the portrait grid cell is rectangular. */
+.visit-shell .arc-compass.arc-compass {
+  display:grid;place-items:center;grid-template-columns:1fr;grid-template-rows:1fr;
+  width:100%;max-width:192px;min-width:0;gap:0;flex:none;margin:auto auto 0;
+  height:clamp(100px,29dvh,188px);container-type:size;isolation:isolate;
+  color:#4de6ff;touch-action:manipulation;user-select:none;-webkit-user-select:none;
+}
+.visit-shell .arc-compass[data-light=ward]{color:#ffc638}
+.visit-shell .arc-compass[data-light=danger]{color:#ff424a}
+.visit-shell .arc-compass[data-light=healing]{color:#58ff94}
+.visit-shell .arc-compass[data-light=blocked]{color:#c780ff}
+.visit-shell .arc-compass.visit-direction-pad {height:clamp(92px,24dvh,172px);margin:0 auto}
+.visit-shell .visit-floating-controls:has(.arc-compass) {padding:2px;gap:1px;background:transparent;border-color:transparent;box-shadow:none}
+.arc-wheel {
+  position:relative;width:min(100cqw,100cqh);aspect-ratio:1;
+  border-radius:50%;background:#08080d;box-shadow:0 3px 6px #050408a8;
+}
+.arc-compass .arc-dial {display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.arc-orbit{animation:arc-drift 22s linear infinite;transform-box:fill-box;transform-origin:center}
+.arc-crystal{filter:drop-shadow(0 0 6px currentColor);animation:arc-pulse 3s ease-in-out infinite}
+.arc-hub{position:absolute;inset:36%;border-radius:50%;cursor:default;box-shadow:0 0 8px currentColor;pointer-events:auto}
+.arc-wheel::before,.arc-wheel::after{
+  content:"";position:absolute;inset:35%;pointer-events:none;border-radius:50%;
+  background:radial-gradient(closest-side,currentColor,transparent);opacity:.4;
+}
+.arc-wheel::after{opacity:0;z-index:2}
+.arc-compass[data-light=danger] .arc-crystal{animation-duration:.95s}
+.arc-compass[data-light=danger] .arc-wheel::after{animation:arc-alarm 1s ease-in-out infinite}
+.arc-compass[data-light=healing] .arc-wheel::after{border:1px solid currentColor;animation:arc-heal .94s ease-out}
+.arc-compass[data-light=blocked] .arc-dial{animation:arc-shake .28s ease-out}
+.arc-compass[data-light=blocked] .arc-wheel::after{animation:arc-alarm .36s ease-out}
+
+/* Real native buttons retain focus and keyboard activation. Keep all moving
+   surfaces inert and animate the art inside the stationary hit regions. */
+.visit-shell .arc-compass .arc-wheel button.arc-key {
+  position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);
+  height:50%;width:50%;min-width:0;min-height:0;max-height:none;margin:0;padding:0;
+  border:0;border-radius:35%;background:none;box-shadow:none;filter:none;
+  color:inherit;touch-action:manipulation;cursor:pointer;overflow:visible;
+  -webkit-tap-highlight-color:transparent;transition:none;
+}
+.visit-shell .arc-compass .arc-wheel button.arc-key::before,
+.visit-shell .arc-compass .arc-wheel button.arc-key::after{content:none}
+.visit-shell .arc-compass.visit-direction-pad button.arc-key{
+  width:60%;height:48%;clip-path:polygon(0 0,100% 0,100% 41.66%,53.33% 100%,46.67% 100%,0 41.66%);
+}
+.visit-shell .arc-compass.visit-direction-pad button[data-direction=backward]{clip-path:polygon(46.67% 0,53.33% 0,100% 58.33%,100% 100%,0 100%,0 58.33%)}
+.visit-shell .arc-compass.visit-direction-pad button:is([data-direction=left],[data-direction=right]){
+  width:48%;height:60%;clip-path:polygon(0 0,41.66% 0,100% 46.67%,100% 53.33%,41.66% 100%,0 100%);
+}
+.visit-shell .arc-compass.visit-direction-pad button[data-direction=right]{clip-path:polygon(0 46.67%,58.33% 0,100% 0,100% 100%,58.33% 100%,0 53.33%)}
+.arc-key .arc-bearing{
+  display:block;position:absolute;left:50%;top:50%;width:clamp(19px,22cqmin,43px);
+  aspect-ratio:1;transform:translate(-50%,-50%) rotate(var(--bearing));pointer-events:none;
+}
+.arc-key .arc-bearing svg {
+  display:block;width:100%;height:100%;transform:translateX(-21%);
+  filter:drop-shadow(1px 2px 1px #050409) drop-shadow(0 0 2px currentColor);
+  transition:transform .17s ease-out,filter .16s ease-out;
+}
+.visit-direction-pad .arc-key .arc-bearing svg{transform:translateX(15%)}
+.arc-key:is(:active,[data-lit=true]) .arc-bearing svg {
+  transform:translateX(-25%) scale(.87);filter:brightness(1.7) drop-shadow(0 0 5px currentColor)
+}
+.arc-key[data-lit=true] .arc-bearing::after{
+  content:"";position:absolute;top:32%;left:0;width:58%;height:36%;
+  background:linear-gradient(90deg,white,currentColor,transparent);border-radius:50%;
+  animation:arc-in .26s ease-out both;
+}
+.arc-key:focus-visible .arc-bearing{outline:2px solid white;border-radius:50%}
+.arc-key:disabled .arc-bearing{opacity:.48}
+@keyframes arc-in{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(-210%)}}
+@keyframes arc-alarm{0%,100%{opacity:0}50%{opacity:.58;transform:scale(2.6)}}
+@keyframes arc-shake{0%,100%{transform:none}25%,75%{transform:translateX(-2px)}50%{transform:translateX(2px)}}
+@keyframes arc-pulse{0%,100%{opacity:.76}50%{opacity:1}}
+@keyframes arc-drift{to{transform:rotate(360deg)}}
+@keyframes arc-heal{0%{opacity:.95;transform:scale(.5)}100%{opacity:0;transform:scale(3.2)}}
+@media(orientation:portrait) and (max-width:760px){
+  .visit-shell[data-pad-side] .arc-compass.manor-pad{height:100%;min-height:0;align-self:stretch}
+  .visit-shell .arc-compass.visit-direction-pad{height:clamp(100px,17dvh,154px)}
+}
+@media(orientation:landscape) and (min-height:370px){
+  .visit-shell .arc-compass.visit-direction-pad{height:clamp(112px,26dvh,172px)}
+}
+@media(orientation:landscape) and (max-height:365px){
+  .visit-shell .visit-control-rail:has(.arc-compass){gap:1px}
+  .visit-shell .visit-control-rail:has(.arc-compass) .guardian-status-panel{flex-shrink:0}
+  .visit-shell .visit-control-rail:has(.arc-compass) .visit-floating-controls{padding-block:0}
+
+  .visit-shell .arc-compass.manor-pad{height:100px}
+}
+@media(prefers-reduced-motion:reduce){
+  .arc-compass *, .arc-compass *::after, .arc-compass *::before{animation:none!important;transition:none!important}
+  .arc-compass .arc-key:is(:active,[data-lit=true]) .arc-bearing svg{transform:translateX(-21%)}
+  .arc-compass.visit-direction-pad .arc-key:is(:active,[data-lit=true]) .arc-bearing svg{transform:translateX(15%)}
+}

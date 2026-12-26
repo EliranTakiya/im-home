@@ -1,3 +1,4 @@
+import {movementBlocked} from './compassFeedback.js'
 import {noticePages} from './visitNotificationLayout.js'
 import {protectionSince} from './adventureEffects.js'
 import {AdventureHud, SiteMarker} from './AdventureHud.jsx'
@@ -82,16 +83,17 @@ function OriginalMap({ compound, visit, decor = [], material = '', guardian = nu
   </div>
 }
 
-function DirectionPad({ disabled, facing, onMove, iso }) {
+function DirectionPad({ disabled, facing, onMove, iso, compass, feedback }) {
   const facingLabels = { north: 'צפון', south: 'דרום', east: 'מזרח', west: 'מערב' }
   return <div className="visit-floating-controls">
     <div className="visit-control-heading"><span>תנועה</span><b>מבט {facingLabels[facing] ?? 'צפון'}</b></div>
+    {compass ? <ManorPad visit={compass} feedback={feedback} iso={false} disabled={disabled} onMove={onMove}/> :
     <div className="visit-direction-pad" role="group" aria-label="תנועת האורח">
       <button data-sound="gameplay" disabled={disabled} onClick={() => onMove('forward')} aria-label="קדימה">↑<small>קדימה</small></button>
       <button data-sound="gameplay" disabled={disabled} onClick={() => onMove('left')} aria-label="שמאלה">←<small>שמאלה</small></button>
       <button data-sound="gameplay" disabled={disabled} onClick={() => onMove('backward')} aria-label="אחורה">↓<small>אחורה</small></button>
       <button data-sound="gameplay" disabled={disabled} onClick={() => onMove('right')} aria-label="ימינה">→<small>ימינה</small></button>
-    </div>
+    </div>}
     <small className="visit-compass-hint">{iso ? 'במפה: ↗ צפון · ↘ מזרח · ↙ דרום · ↖ מערב' : 'במפה: ↑ צפון · → מזרח · ↓ דרום · ← מערב'}</small>
     <small className="visit-control-hint">חצים / WASD · בחרו כיוון כדי לחקור את המתחם</small>
   </div>
@@ -224,9 +226,11 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   const decisionLockRef = useRef(null)
   const activatePerkRef = useRef(null)
   const terminal = visit.outcome !== 'active'
+  const compassFeedback = useRef(null)
   const performMove = useCallback((command, advance = advanceVisit) => {
     const current = visitRef.current
     const next = advance(activeCompound, current, command)
+    compassFeedback.current?.attempt(command,current.guest.facing,movementBlocked(current,next))
     if (next === current) {
       audioManager.playSound('blocked', `${current.id}:blocked-input:${current.guest.turns}:${command}:${globalThis.performance?.now?.() ?? Date.now()}`)
       return
@@ -517,7 +521,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
             <button className="visit-hud-inspector-button" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)}>נתוני ביקור ויכולות</button>
           </div>
           {!iso && legend}
-          {iso && <ManorPad disabled={!isActive || terminal || Boolean(visit.pendingAction)}
+          {iso && <ManorPad visit={visit} feedback={compassFeedback} disabled={!isActive || terminal || Boolean(visit.pendingAction)}
             onMove={direction => performMove(direction, moveOnFloor)} />}
         </div>} map={<VisitMap iso={iso} resultRef={guestResultRef} compound={activeCompound} visit={visit} decor={challengeHouse?.decor ?? []} material={challengeHouse?.theme?.grain} guardian={challengeHouse && visit.ownerMode === 'ai' ? visit.guardian : null} ownerView={!challengeHouse && visit.ownerMode === 'human'} />} endRail={<div className="visit-control-rail">
           {challengeHouse ? <section className="guardian-status-panel" aria-label="שומר הבית של אתגר המחשב">
@@ -527,7 +531,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
             <div><span className="guardian-status-icon" aria-hidden="true">⌂</span><div><b>{visit.ownerMode === 'human' ? 'בעל המתחם משתתף' : 'המתחם ללא שמירה אנושית'}</b><small>{visit.ownerMode === 'human' ? 'הבעלים מחובר ושולט ב־Host Perks.' : 'לא הופעל AI Guardian; הביקור מתנהל ללא בעלים.'}</small></div></div>
             <button className="owner-participation-toggle" disabled={terminal || visit.visitType === 'player-house'} onClick={() => setVisit((current) => current.visitType === 'regular' ? ({ ...current, ownerMode: current.ownerMode === 'human' ? 'absent' : 'human' }) : current)}>{visit.ownerMode === 'human' ? 'הבעלים עזב' : visit.visitType === 'player-house' ? 'הרשאות הבעלים אינן זמינות לאורח' : 'בעל הבית מצטרף'}</button>
           </section>}
-          {!iso && <DirectionPad iso={iso} disabled={terminal || Boolean(visit.pendingAction)} facing={guest.facing ?? 'north'} onMove={moveGuest} />}
+          {!iso && <DirectionPad iso={iso} disabled={terminal || Boolean(visit.pendingAction)} facing={guest.facing ?? 'north'} onMove={moveGuest} compass={eligible?visit:null} feedback={compassFeedback} />}
           <section className="visit-live-journal" aria-label="יומן אירועים חי" aria-live="polite">
             <span className="visit-live-journal-heading">יומן משחק</span>
             {visit.events.length ? <ol>{getRecentVisitEvents(visit.events).map((entry, index) => {
