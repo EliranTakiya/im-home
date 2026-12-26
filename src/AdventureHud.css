@@ -48,3 +48,17 @@
   .adv-success,.adv-error,.adv-launch[data-ready=true],.adventure-dialog[open] section{animation:adv-in .2s ease-out}
   @keyframes adv-in{from{opacity:.55;transform:translateY(3px)}}
 }
+
+.adventure-marker[data-site=door]{left:100%;top:50%;transform:translate(-65%,-50%);z-index:6;background:#511f24;color:#ffca95}
+.adventure-marker[data-site=door]:not([data-state=done]){border-radius:3px;border-color:#ffd39b}
+.adventure-marker[data-site=chest]{border-radius:4px;color:#ffcb75}
+.adventure-marker[data-site=key]{color:#bbecff}
+.adventure-marker[data-state=done]{background:#102c28;color:#85f5bd}
+.adventure-dialog section button{margin-inline:3px}
+.visit-guest .adv-aura{position:absolute;inset:-65%;border-radius:50%;pointer-events:none;opacity:0;animation:adv-shield .78s ease-out;box-shadow:0 0 10px currentColor,inset 0 0 9px currentColor;border:2px solid currentColor}
+@keyframes adv-shield{
+  0%{opacity:1;background:#fff9;transform:scale(.72)}
+  18%{opacity:1;background:transparent;transform:scale(1.08)}
+  65%{opacity:.85;transform:scale(1)}
+  100%{opacity:0;transform:scale(1.28)}
+}

@@ -26,12 +26,26 @@ export const sameTile=(a,b)=>a.x===b.x && a.y===b.y
 export function validatePlan(compound,visit,sites) {
   const errors=[], ids=new Set(), tiles=new Set()
   const sorted=new Set()
+  const locked={adventure:{sites}}
+  const endpoints=new Set()
+  for(const door of sites.filter(s=>s.type==='door')){
+    const p=door.to
+    if(!p || Math.abs(door.x-p.x)+Math.abs(door.y-p.y)!==1) return ['door']
+    if(sites.some(s=>sameTile(s,p)) || endpoints.has(p.x+':'+p.y)) errors.push('overlap')
+    endpoints.add(p.x+':'+p.y)
+    // Each blocked edge must have a bypass even with every door closed.
+    if(!findShortestPath(compound,door,p,locked).length) errors.push('bypass')
+  }
   for(const s of sites){
     const tile=s.x+':'+s.y
     if(!s.id || ids.has(s.id) || tiles.has(tile)) errors.push('duplicate')
     ids.add(s.id); tiles.add(tile)
-    const path=findShortestPath(compound,visit.entrance,s)
+    const path=findShortestPath(compound,visit.entrance,s,locked)
     if(path.length<2 || compound.items.some(i=>i.type==='trap' && sameTile(i,s))) errors.push('placement')
+    if(s.key && (!sites.some(source=>source.loot?.item===s.key && !source.key) ||
+      config.items[s.key]?.use!==s.type ||
+      (config.items[s.key]?.consume && sites.filter(o=>o.key===s.key).length>1))) errors.push('key')
+    if(s.loot && (!config.items[s.loot.item] || Math.abs(s.loot.steps??0)>config.caps.steps)) errors.push('loot')
     if(s.mandatory && path.length+findShortestPath(compound,s,visit.target).length-2+visit.minimumSteps/2>visit.stepBudget) errors.push('budget')
     if(s.puzzle && (!s.puzzle.options.includes(s.puzzle.answer) || s.limit<1)) errors.push('puzzle')
     if(s.repeatable && s.rewards?.length && !s.maxUses) errors.push('unbounded')
@@ -47,9 +61,9 @@ export function validatePlan(compound,visit,sites) {
 export function createPlan(compound,visit) {
   const draw=randomStream(visit.id)
   const sites=config.sites.map(def=>{
-    return {...def,status:'ready',attempts:0,limit:config.attempts,
+    return {...structuredClone(def),status:'ready',attempts:0,limit:config.attempts,
       puzzle:def.challenge?generators[def.challenge](draw):null,
-      rewards:structuredClone(config.rewards[def.type])}
+      rewards:structuredClone(config.rewards[def.type]??[])}
   })
   return validatePlan(compound,visit,sites).length ? [] : sites
 }

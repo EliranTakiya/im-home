@@ -98,3 +98,22 @@
 @media (prefers-reduced-motion: reduce) {
   .visit-notification-overlay .visit-notification-card { transition: none; }
 }
+
+.visit-notification-overlay[data-docked=true] .visit-perk-warning>span{display:none}
+.visit-notification-overlay[data-docked=true] .visit-perk-warning,
+.visit-notification-overlay[data-docked=true] .visit-perk-warning>b{
+  font-size:11px;line-height:1.15;justify-content:center;padding:2px
+}
+.visit-shell .visit-notification-overlay[data-docked=true] .visit-notification-card .visit-perk-message-layer .ih-message{
+  box-sizing:border-box;display:block;white-space:normal;overflow-wrap:anywhere;
+  font-size:11px;line-height:1.18;min-height:40px;padding:4px;padding-inline-end:28px;
+  background:linear-gradient(125deg,#362817fa,#15131ffc);border:1px solid #d6ad68;
+  border-radius:9px;color:#ffedc7;text-align:start
+}
+.visit-notification-overlay[data-docked=true] .visit-message-dismiss{
+  width:25px;height:32px;inset-inline-end:2px;font-size:17px
+}
+
+.visit-notification-overlay .notice-page,
+.visit-notification-overlay[data-docked=true] .notice-whole{display:none}
+.visit-notification-overlay[data-docked=true] .notice-page{display:inline}

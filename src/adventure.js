@@ -11,21 +11,38 @@ function log(v,type,text,site,details={}) {
 }
 
 export function startAdventure(compound,v) {
-  if(v.adventure || v.visitType!=='challenge' || v.houseId!==config.house || v.mapSource!=='challenge-catalog') return v
+  if(v.adventure?.version>=2 || v.visitType!=='challenge' || v.houseId!==config.house || v.mapSource!=='challenge-catalog') return v
   const sites=createPlan(compound,v)
   const objectives=structuredClone(config.objectives).map(o=>({...o,status:'locked',progress:0,
     total:o.type?sites.filter(s=>s.type===o.type).length:1})).filter(o=>o.total)
-  const next={...v,adventure:{version:1,seed:v.id,sites,inventory:emptyInventory(),objectives,journal:[]}}
+  if(v.adventure){
+    const old=v.adventure
+    const additions=sites.filter(s=>!old.sites.some(p=>p.id===s.id || sameTile(p,s)))
+    const extra=objectives.filter(o=>additions.some(s=>s.type===o.type))
+    return {...v,adventure:{...old,version:2,sites:[...old.sites,...additions],objectives:[...old.objectives,...extra]}}
+  }
+  const next={...v,adventure:{version:2,seed:v.id,sites,inventory:emptyInventory(),objectives,journal:[]}}
   return trackAdventure(next)
+}
+
+export function atSite(v) {
+  const p=v.guest.position
+  return v.adventure?.sites.find(s=>sameTile(s,p) || (s.to && sameTile(s.to,p)))
+}
+
+export function missingKey(v,s) {
+  return s?.key && !v.adventure.inventory.items[s.key]?.quantity && s.status!=='done'
+    ? config.items[s.key].name : null
 }
 
 export function availableSite(v) {
   if(v.outcome!=='active'||v.pendingAction) return
   const sites=v.adventure?.sites
-  return sites?.find(s=>sameTile(s,v.guest.position) && !['done','exhausted'].includes(s.status)
+  const s=atSite(v)
+  if(s && !['done','exhausted'].includes(s.status)
     && (s.requires??[]).every(id=>sites.some(p=>p.id===id && p.status==='done'))
     && (!s.requiresItem || v.adventure.inventory.items[s.requiresItem]?.quantity)
-    && (s.readyTurn??0)<=v.guest.turns)
+    && (s.readyTurn??0)<=v.guest.turns) return s
 }
 
 // Called only on a fresh visit snapshot, never from either renderer.
@@ -34,7 +51,8 @@ export function trackAdventure(v) {
   const site=availableSite(v)
   if(site && !site.visited){
     site.visited=true
-    log(v,'discover','הגעת אל '+site.name+' · אפשר לפעול',site)
+    const key=missingKey(v,site)
+    log(v,'discover',site.name+(key?' · חסר '+key:' · אפשר לפעול'),site)
   }
   for(const objective of v.adventure.objectives){
     if(objective.status==='done') continue
@@ -68,9 +86,39 @@ export function canTake(compound,v,r) {
 }
 
 export function interact(compound,current,action) {
+  if(!current.adventure || current.pendingAction || current.outcome!=='active') return current
+  if(action.type==='drink'){
+    const item=current.adventure.inventory.items[action.id]
+    if(item?.use!=='heal' || current.guest.health>=config.maxHealth) return current
+    const v=structuredClone(current)
+    if(!consume(v.adventure.inventory,item.id,'heal','drink:'+action.receipt)) return current
+    const gain=Math.min(item.health,config.maxHealth-v.guest.health)
+    v.guest.health+=gain
+    log(v,'use',item.name+' נצרך · נוספו '+gain+' חיים')
+    return v
+  }
   const source=availableSite(current)
   if(!source || action.id!==source.id || action.attempt!==source.attempts) return current
   const v=structuredClone(current), s=availableSite(v)
+  if(s.loot || s.type==='door'){
+    if(action.type!=='open' || missingKey(v,s)) return current
+    const inventory=v.adventure.inventory
+    if(s.key){
+      if(!consume(inventory,s.key,s.type,'unlock:'+s.id)) return current
+      const key=inventory.items[s.key]
+      log(v,'use',key.name+(key.consume?' נצרך':' נשאר בתיק'),s)
+    }
+    if(s.loot){
+      const {item,steps=0,quantity=1}=s.loot
+      if(!collect(inventory,config.items,item,s.id,quantity)) return current
+      v.stepBudget+=steps
+      s.selected={...s.loot}
+      log(v,'collect','נאסף '+inventory.items[item].name,s,{item})
+    }
+    s.status='done'
+    log(v,s.type,s.name+(s.selected?' · '+rewardText(s.selected):' נפתחה'),s)
+    return trackAdventure(v)
+  }
   if(action.type==='start' && s.puzzle && s.status==='ready'){
     s.status='playing'
     log(v,'start','האתגר התחיל · '+s.name,s)
@@ -104,8 +152,13 @@ export function interact(compound,current,action) {
 export function absorbTrap(v,damage) {
   const a=v.adventure
   if(!a || !consume(a.inventory,'ward','trapDamage','hit-'+a.journal.length)) return false
-  log(v,'use','קמע ההגנה ספג '+damage+' נקודות נזק')
+  protect(v,'ward','הקמע נצרך · ספג '+damage+' נזק')
   return true
+}
+
+export function protect(v,kind,text,details={}) {
+  if(!v.adventure) return
+  log(v,'protection',text,null,{kind,...details})
 }
 
 export function adventureStats(a) {
@@ -117,7 +170,11 @@ export function adventureStats(a) {
     'ניסיונות':count('start'),
     'הצלחות':count('success'),
     'תשובות שגויות':count('failure'),
-    'פרסים':count('redeem')+count('decision'),
+    'פרסים':count('redeem')+count('decision')+count('chest'),
+    'תיבות שנפתחו':count('chest'),
+    'מפתחות שנאספו':a.journal.filter(e=>e.type==='collect' && ['door','chest'].includes(config.items[e.item]?.use)).length,
+    'דלתות שנפתחו':count('door'),
+    'שימושים בפריטי מסע':a.inventory.uses.length,
     'פריטים שנאספו':count('collect'),
     'משימות צד שהושלמו':a.objectives.filter(o=>!o.mandatory && o.status==='done').length,
     'החלטות':count('decision'),

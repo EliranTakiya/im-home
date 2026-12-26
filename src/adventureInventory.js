@@ -15,7 +15,7 @@ export function collect(inventory, catalog, id, source, quantity=1) {
 export function consume(inventory,id,trigger,eventId) {
   const item=inventory.items[id]
   if (!item?.quantity || item.use!==trigger || !eventId || inventory.uses.some(u=>u.eventId===eventId)) return false
-  item.quantity--
+  if(item.consume!==false) item.quantity--
   inventory.uses.push({id,eventId,trigger})
   return true
 }

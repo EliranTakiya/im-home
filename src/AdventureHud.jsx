@@ -1,7 +1,7 @@
 import {useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {adventureStats,availableSite,canTake,rewardText} from './adventure.js'
-import {siteGlyph} from './adventureConfig.js'
+import {adventureStats,atSite,missingKey,availableSite,canTake,rewardText} from './adventure.js'
+import {adventureConfig,siteGlyph} from './adventureConfig.js'
 import './AdventureHud.css'
 
 const tabs={goals:'משימות',bag:'תיק מסע',journal:'יומן'}
@@ -10,14 +10,23 @@ const coordinate=p=>String.fromCharCode(65+p.x)+(p.y+1)
 
 export function SiteMarker({sites,x,y}) {
   const s=sites.find(p=>p.x===x && p.y===y)
-  return s && <span className="adventure-marker" data-state={s.status} title={s.name}>{siteGlyph(s)}</span>
+  return s && <span className="adventure-marker" data-state={s.status} data-site={s.type} title={s.name}>{siteGlyph(s)}</span>
 }
 
 function Encounter({site,visit,compound,act}) {
   const send=(type,value)=>act({type,value,id:site.id,attempt:site.attempts})
-  if(site.status==='done') return <p className="adv-success">✓ {site.name} · התקבל {rewardText(site.selected)}</p>
+  if(site.status==='done') return <p className="adv-success">✓ {site.name} · {site.selected?rewardText(site.selected):'הדלת פתוחה'}</p>
   if(site.status==='exhausted') return <p className="adv-error">הניסיונות אזלו. התחנה אינה חובה, אפשר להמשיך.</p>
   if(availableSite(visit)!==site) return null
+  if(site.loot || site.type==='door'){
+    const key=adventureConfig.items[site.key]
+    return <>
+      {key && <p className={missingKey(visit,site)?'adv-error':''}>{missingKey(visit,site)?'חסר ':'ברשותך '}{key.name} · {key.description}</p>}
+      <div className="adv-options"><button disabled={!!missingKey(visit,site)} onClick={()=>send('open')}>
+        {{door:'פתיחת הדלת',key:'איסוף המפתח',chest:'פתיחת התיבה'}[site.type]}
+      </button></div>
+    </>
+  }
   if(site.puzzle && site.status!=='won') return <>
     <p className={site.status==='ready' && site.attempts?'adv-error':''}>
       {site.status==='ready' && site.attempts>0 && 'תשובה שגויה · '}נותרו {site.limit-site.attempts} ניסיונות
@@ -41,7 +50,7 @@ export function AdventureHud({visit,compound,act}) {
   const [tab,setTab]=useState('goals')
   const a=visit.adventure
   const site=availableSite(visit)
-  const here=a.sites.find(s=>s.x===visit.guest.position.x && s.y===visit.guest.position.y)
+  const here=atSite(visit)
   const checkpoints=a.objectives.find(o=>o.type==='checkpoint')
   const items=Object.values(a.inventory.items).filter(i=>i.quantity)
   const open=name=>{
@@ -52,7 +61,7 @@ export function AdventureHud({visit,compound,act}) {
   return <>
     <button className="adv-launch" data-ready={!!site} aria-haspopup="dialog"
       aria-label={site?'פעולה בתחנה · '+site.name:'מסע · משימות, תיק ויומן'} onClick={()=>open(site?'site':'goals')}>
-      <span>{site?'לפעולה':visit.stage==='returning'?'חזרה':'מסע'}</span>
+      <span>{missingKey(visit,site)?'נעול':site?'לפעולה':visit.stage==='returning'?'חזרה':'מסע'}</span>
       <b>⚑ {checkpoints?.progress??0}/{checkpoints?.total??0}</b>
     </button>
     {createPortal(<dialog className="adventure-dialog" ref={dialog} dir="rtl" aria-label="מסע האורח">
@@ -65,10 +74,14 @@ export function AdventureHud({visit,compound,act}) {
         {tab==='goals' && <>
           <strong>{visit.stage==='returning'?'חזרו לכניסה':'חפשו את היעד בבית'}</strong>
           {a.objectives.map(o=><p key={o.id}>{o.mandatory?'◆':'◇'} {o.name} · {o.progress}/{o.total} · {states[o.status]}</p>)}
-          <small>◆ חובה · ◇ רשות · ⚑ אתגר · ⇄ בחירה</small>
-          {a.sites.map(s=><div key={s.id}>{siteGlyph(s)} {s.name} · {coordinate(s)} {s.status==='exhausted'?'· הניסיונות אזלו':s.selected?'· '+rewardText(s.selected):s.visited?'· ביקרתם כאן':''}</div>)}
+          <small>◆ חובה · ◇ רשות · ⚑ אתגר · ⇄ בחירה · ▤ תיבה · ▣ תיבה נעולה · ⚿ מפתח · ▥ דלת</small>
+          {a.sites.map(s=><div key={s.id}>{siteGlyph(s)} {s.name} · {coordinate(s)}{s.to && ' ↔ '+coordinate(s.to)} {s.status==='exhausted'?'· הניסיונות אזלו':s.selected?'· '+rewardText(s.selected):s.visited?'· ביקרתם כאן':''}</div>)}
         </>}
-        {tab==='bag' && <>{items.length?items.map(i=><p key={i.id}>{i.icon} {i.name} × {i.quantity} · {i.description}</p>):<p>תיק המסע ריק כרגע.</p>}
+        {tab==='bag' && <>{items.length?items.map(i=><p key={i.id}>{i.icon} {i.name} × {i.quantity} · {i.description}
+            {i.use==='heal' && <button disabled={visit.guest.health>=adventureConfig.maxHealth || !!visit.pendingAction}
+              onClick={()=>act({type:'drink',id:i.id,receipt:a.inventory.uses.length})}>שתייה · עד {i.health} חיים</button>}
+          </p>):<p>תיק המסע ריק כרגע.</p>}
+          {Object.values(a.inventory.items).filter(i=>!i.quantity).map(i=><div key={i.id}>{i.name} · נוצל</div>)}
           <small>פריטי המסע אינם תופסים מקום בתיק הציוד.</small></>}
         {tab==='journal' && (a.journal.length?[...a.journal].reverse().map(e=><p key={e.id}>צעד {e.step} · {e.text}</p>):<p>טרם נרשמו אירועים במסע.</p>)}
       </section>

@@ -1,8 +1,8 @@
-import {startAdventure, trackAdventure, absorbTrap} from './adventure.js'
+import {startAdventure, trackAdventure, absorbTrap, protect} from './adventure.js'
 import { TRAP_TYPES } from './traps.js'
 import { createVisitPerkState, HOST_PERK_CONFIG } from './perks.js'
 import { EQUIPMENT_CATALOG, toolsForTrapEncounter, consumeToolUse } from './equipment.js'
-import { calculateStepBudget, findShortestPath, isWalkableTile, minimumVisitSteps, stepTarget } from './navigation.js'
+import { calculateStepBudget, closedPassage, findShortestPath, isWalkableTile, minimumVisitSteps, stepTarget } from './navigation.js'
 import { createGameplayTimer, elapsedGameplayMs, serializeVisitWithPausedTimer, resumeGameplayTimer } from './gameTimer.js'
 
 export const VISIT_RESULTS_KEY = 'im-home-visit-results-v1'
@@ -95,6 +95,7 @@ function applyDamage(visit, damage, source, trap) {
     visit.perks.active.guest = visit.perks.active.guest.filter((perkId) => perkId !== 'emergency-shield')
     visit.perks.effectLedger ??= []
     visit.perks.effectLedger.push(`emergency-shield:${visit.id}:${trap.id}:${visit.guest.turns}`)
+    protect(visit,'shield','מגן החירום נוצל · ספג '+actualDamage+' נזק')
     event(visit, 'shield', `מגן החירום ספג פגיעה של ${actualDamage} נקודות.`, trap.id, { amount: actualDamage, source })
     return 0
   }
@@ -138,7 +139,12 @@ function applyGasDamage(compound, visit, position, damagedThisTurn) {
   for (const trap of refreshGasExposure(compound, visit, position)) {
     if (damagedThisTurn.has(trap.id)) continue
     const baseDamage = (Number(trap.effect?.strength) || 1) * 10
-    const damage = Math.max(0, reinforcedValue(visit, trap, baseDamage, { damage: true }) - (visit.trapStates[trap.id].gasProtectionAmount ?? 0))
+    const raw = reinforcedValue(visit, trap, baseDamage, { damage: true })
+    const damage = Math.max(0, raw - (visit.trapStates[trap.id].gasProtectionAmount ?? 0))
+    if(visit.adventure && raw>damage){
+      const continued=visit.adventure.journal.some(e=>e.type==='protection' && e.mask===trap.id)
+      protect(visit,'equipment','מסכה חסכה '+(raw-damage)+' נזק · '+(continued?'ללא חיוב נוסף':'נוצל שימוש'),{mask:trap.id})
+    }
     if (applyDamage(visit, damage, 'gas', trap) > 0) damagedThisTurn.add(trap.id)
     if (visit.outcome !== 'active') return
   }
@@ -151,12 +157,15 @@ function applyTrap(compound, visit, trap, { manual = false, damageReduction = 0,
   const effect = trap.effect ?? TRAP_TYPES[trap.trapType]?.defaultEffect ?? {}
   if (trap.trapType === 'electric') {
     const baseDamage = (Number(effect.strength) || 1) * 10
-    const damage = Math.max(0, reinforcedValue(visit, trap, baseDamage, { damage: true }) - damageReduction)
+    const raw = reinforcedValue(visit, trap, baseDamage, { damage: true })
+    const damage = Math.max(0, raw - damageReduction)
+    if(raw>damage) protect(visit,'equipment','כפפות חסכו '+(raw-damage)+' נזק · נוצל שימוש')
     visit.guest.stunTurnsRemaining = Math.max(visit.guest.stunTurnsRemaining, reinforcedValue(visit, trap, Number(effect.durationTurns) || 1))
     applyDamage(visit, damage, 'electric', trap)
     if (visit.outcome !== 'active') return
   } else if (trap.trapType === 'floor') {
     visit.guest.stunTurnsRemaining = Math.max(visit.guest.stunTurnsRemaining, reinforcedValue(visit, trap, Number(effect.stopTurns) || 1))
+    if (effect.kind==='restart' && floorRecovery) protect(visit,'equipment','ערכת רצפה מנעה חזרה לכניסה · נוצל שימוש')
     if (effect.kind === 'restart' && !floorRecovery) { visit.guest.position = { ...visit.entrance }; visit.guest.progress = 0; visit.stage = 'outbound'; }
     event(visit, effect.kind === 'restart' && !floorRecovery ? 'restart' : 'delay', effect.kind === 'restart' && !floorRecovery ? 'הרצפה הנופלת החזירה את האורח לכניסה.' : 'האורח נעצר בעקבות הרצפה הנופלת.', trap.id)
   } else if (trap.trapType === 'gas') {
@@ -166,6 +175,7 @@ function applyTrap(compound, visit, trap, { manual = false, damageReduction = 0,
   } else if (trap.trapType === 'door') {
     if (effect.openMode === 'key') state.requiresKey = true
     else state.lockedTurnsRemaining = Math.max(0, reinforcedValue(visit, trap, Number(effect.lockDuration) || 1) - doorReduction)
+    if (doorReduction && !state.requiresKey && (effect.lockDuration??1)>0) protect(visit,'equipment','ערכת דלת קיצרה נעילה · נוצל שימוש')
     if (state.requiresKey || state.lockedTurnsRemaining > 0) visit.reroutes += 1
     event(visit, 'door', effect.openMode === 'key' ? 'הדלת ננעלה ונדרש מפתח.' : `הדלת ננעלה למשך ${state.lockedTurnsRemaining} תורות והאורח מחפש דרך אחרת.`, trap.id)
   }
@@ -224,7 +234,7 @@ function advanceVisitState(compound, currentVisit, command = 'auto') {
   if (currentVisit.outcome !== 'active' || currentVisit.pendingAction) return currentVisit
   const explicit = command !== 'auto'
   const requestedMove = explicit ? stepTarget(currentVisit.guest.position, currentVisit.guest.facing ?? 'north', command) : null
-  if (explicit && (!requestedMove || !isWalkableTile(compound, requestedMove.position, currentVisit))) return currentVisit
+  if (explicit && (!requestedMove || !isWalkableTile(compound, requestedMove.position, currentVisit) || closedPassage(currentVisit,currentVisit.guest.position,requestedMove.position))) return currentVisit
   const visit = copy(currentVisit)
   const guest = visit.guest
   if (guest.facing === undefined) guest.facing = 'north'

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { MessageLayer } from './GameShell.jsx'
-import { freeNotificationRects, insetNotificationRect, intersectNotificationRects } from './visitNotificationLayout.js'
+import { noticePages, portraitDock, freeNotificationRects, insetNotificationRect, intersectNotificationRects } from './visitNotificationLayout.js'
 import './VisitNotifications.css'
 
 const gap = 4
@@ -34,6 +34,22 @@ function placeCard(card, regions, overlayRect, compact = false, ratio = 1, edge 
   return null
 }
 
+function NoticeText({text,visible}){
+  const element=useRef(null)
+  const [page,setPage]=useState(0)
+  const pages=noticePages(text)
+  useLayoutEffect(()=>{
+    const layer=element.current.closest('.visit-notification-overlay')
+    const card=element.current.closest('.visit-notification-card')
+    if(!visible || pages.length<2) return
+    const timer=setInterval(()=>{
+      if(card.dataset.visible==='true' && layer.dataset.docked==='true') setPage(p=>(p+1)%pages.length)
+    },1550)
+    return ()=>clearInterval(timer)
+  },[pages.length,visible])
+  return <span ref={element}><span className="notice-whole">{text}</span><span className="notice-page">{pages[page]}</span></span>
+}
+
 function positionNotifications(layer) {
   const activeCards = [...layer.querySelectorAll('[data-notification][data-visible="true"]')]
   if (!activeCards.length) return
@@ -41,6 +57,25 @@ function positionNotifications(layer) {
   const stage = shell?.querySelector('.visit-map-stage')
   if (!stage) return
   const overlayRect = rectOf(layer)
+  const docked=shell.querySelector('.adv-launch') && window.matchMedia('(orientation:portrait) and (max-width:760px)').matches
+  layer.dataset.docked=String(!!docked)
+  if(docked){
+    const map=stage.querySelector('.manor,.visit-map-wrap')
+    const dock=map && portraitDock(rectOf(map),rectOf(map.querySelector(':scope > div[dir="ltr"]')),overlayRect)
+    if(dock){
+      let bottom=dock.bottom
+      for(const card of [...activeCards].reverse()){
+        card.dataset.compact='false'
+        card.style.width=dock.width+'px'
+        card.style.left=dock.left+'px'
+        bottom-=rectOf(card).height
+        card.style.top=bottom+'px'
+        bottom-=3
+        card.dataset.placed='true'
+      }
+      return
+    }
+  }
   const bounds = intersectNotificationRects(rectOf(stage), overlayRect)
   if (!bounds) return
 
@@ -131,6 +166,7 @@ export default function VisitNotifications({ warning, notice, onDismiss, iso }) 
     observer.observe(layer)
     observer.observe(shell.querySelector('.visit-map-stage'))
     for (const element of shell.querySelectorAll(protectedSelectors.join(','))) observer.observe(element)
+    for (const card of layer.querySelectorAll('[data-notification]')) observer.observe(card)
     window.addEventListener('resize', schedule)
     window.addEventListener('scroll', schedule, true)
     window.visualViewport?.addEventListener('resize', schedule)
@@ -148,7 +184,7 @@ export default function VisitNotifications({ warning, notice, onDismiss, iso }) 
       <b>סכנה בקרבת מקום</b><span>Trap Warning מזהה מלכודת בטווח, בלי לחשוף את מיקומה.</span>
     </div>
     <div className="visit-notification-card visit-notification-message" data-notification="notice" data-visible={Boolean(notice)} aria-hidden={!notice}>
-      <MessageLayer messages={lastNotice ? [{ id: 'visit-perk-notice', text: lastNotice, type: 'status' }] : []} className="visit-perk-message-layer">
+      <MessageLayer messages={lastNotice ? [{ id: 'visit-perk-notice', text: <NoticeText key={lastNotice} visible={!!notice} text={lastNotice}/>, type: 'status' }] : []} className="visit-perk-message-layer">
         {lastNotice && <button type="button" className="visit-message-dismiss" onClick={onDismiss} disabled={!notice} tabIndex={notice ? 0 : -1} aria-label="סגירת הודעה">×</button>}
       </MessageLayer>
     </div>

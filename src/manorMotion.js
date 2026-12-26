@@ -1,3 +1,4 @@
+import {protectionSince,paintProtection} from './adventureEffects.js'
 import {siteGlyph} from './adventureConfig.js'
 import { createCamera } from './manorCamera.js'
 import { createContactLight, createAtmosphere } from './manorLight.js'
@@ -42,6 +43,7 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
   const guardian=guardianTimeline(visit)
   const paintGuardian=createGuardianPainter(img)
   const activations=new Map()
+  let flash, flashAt=0
   let ratio=1
   const observer=new ResizeObserver(()=>{
     ratio=Math.min(window.devicePixelRatio || 1,2,Math.sqrt(2400000/Math.max(1,canvas.clientWidth*canvas.clientHeight)))
@@ -76,6 +78,8 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
           activations.set(id,t)
         }
       }
+      const hit=protectionSince(next.visit,visit.adventure?.journal.length??0)
+      if(hit){flash=hit;flashAt=t}
       visit=next.visit
     }
     const follow=(a,b,ms)=>b+(a-b)*Math.exp(-dt/ms)
@@ -135,7 +139,16 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
       const [x,y]=project(site)
       if(!visible(x,y,70)) continue
       c.save()
-      c.translate(x+31,y-14)
+      if(site.to){
+        const [u,v]=project(site.to)
+        c.translate((x+u)/2,(y+v)/2)
+        c.strokeStyle=site.status==='done'?'#55ebbd':'#fa8659'
+        c.lineWidth=5
+        c.beginPath()
+        c.moveTo(-27,14)
+        c.lineTo(27,-14)
+        c.stroke()
+      } else c.translate(x+31,y-14)
       c.fillStyle='#181423'
       c.strokeStyle=site.status==='done'?'#75e3bd':'#ffdc8a'
       c.lineWidth=2
@@ -168,6 +181,7 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
       c.restore()
     }
     paintGuest(c,pos,pose,resultRef?.current)
+    paintProtection(c,pos,flash,t-flashAt)
   }
   function visibility(){
     if(request!=null) cancelAnimationFrame(request)

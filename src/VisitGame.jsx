@@ -1,3 +1,5 @@
+import {noticePages} from './visitNotificationLayout.js'
+import {protectionSince} from './adventureEffects.js'
 import {AdventureHud, SiteMarker} from './AdventureHud.jsx'
 import {startAdventure, interact} from './adventure.js'
 import {adventureConfig} from './adventureConfig.js'
@@ -34,6 +36,14 @@ function OriginalMap({ compound, visit, decor = [], material = '', guardian = nu
   const rows = compound.map.height
   const traps = useMemo(() => compound.items.filter((item) => item.type === 'trap'), [compound])
   const rooms = compound.map.rooms
+  const cursor=visit.adventure?.journal.length??0
+  const [seen,setSeen]=useState(cursor)
+  const [flash,setFlash]=useState(null)
+  if(cursor!==seen){
+    setSeen(cursor)
+    const hit=protectionSince(visit,seen)
+    if(hit) setFlash(hit)
+  }
   const damageCount = visit.events.filter((event) => event.type === 'damage').length
   const equipmentCount = visit.events.filter((event) => event.type === 'equipment').length
   return <div className={`visit-map-wrap ${material ? `visit-grain-${material}` : ''}`} aria-label="מפת הביקור" style={{ '--map-cols': columns, '--map-rows': rows, aspectRatio: `${columns} / ${rows}` }}>
@@ -62,6 +72,7 @@ function OriginalMap({ compound, visit, decor = [], material = '', guardian = nu
       <div className="visit-guest-layer" aria-hidden="true">
         <span className="visit-guest" style={{ left: `${((visit.guest.position.x + 0.5) / columns) * 100}%`, top: `${((visit.guest.position.y + 0.5) / rows) * 100}%`, '--facing-rotation': `${facingRotationDegrees(visit.guest.facing ?? 'north')}deg` }} aria-label={`מיקום האורח, פונה ${visit.guest.facing ?? 'north'}`}>
           <i />
+          {flash?.colors.map((color,i)=><span key={flash.id+'-'+i} className="adv-aura" style={{color,inset:(-65-i*25)+'%'}}/>)}
           {damageCount > 0 && <b key={`damage-${damageCount}`} className="visit-guest-reaction visit-guest-damage" />}
           {equipmentCount > 0 && <b key={`equipment-${equipmentCount}`} className="visit-guest-reaction visit-guest-equipment" />}
         </span>
@@ -174,18 +185,31 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   const [clockNow, setClockNow] = useState(0)
   const [perkStore, setPerkStore] = useState(() => loadPerkStore())
   const [manualNotice, setPerkNotice] = useState('')
-  const [adventureNotice, setAdventureNotice] = useState('')
-  const perkNotice = manualNotice || adventureNotice
-  const noticeId = visit.adventure?.notice?.id
-  const noticeText = visit.adventure?.notice?.text
-  const seenNotice = useRef(noticeId)
-  useEffect(() => {
-    if (!noticeId || seenNotice.current === noticeId) return
-    seenNotice.current = noticeId
-    const show = setTimeout(() => setAdventureNotice(noticeText), 0)
-    const hide = setTimeout(() => setAdventureNotice(''), adventureConfig.noticeMs)
-    return () => {clearTimeout(show); clearTimeout(hide)}
-  }, [noticeId, noticeText])
+  const journal=visit.adventure?.journal
+  const [seen,setSeen]=useState(journal?.length??0)
+  const [notices,setNotices]=useState([])
+  if(journal && journal.length>seen){
+    const added=journal.slice(seen)
+    const hits=added.filter(e=>e.type==='protection')
+    const last=added.at(-1)
+    const batch=hits.length ? [...hits,...(last.type==='protection'?[]:[last]),...notices.filter(n=>n.type!=='discover')] : [...notices.filter(n=>n.type!=='discover'),last]
+    setNotices(batch.slice(0,5))
+    setSeen(journal.length)
+  }
+  const currentNotice=notices[0]
+  const priority=currentNotice?.type==='protection'
+  const perkNotice=priority?currentNotice.text:manualNotice || currentNotice?.text || ''
+  const paused=!!manualNotice && !priority
+  useEffect(()=>{
+    if(!currentNotice || paused) return
+    const duration=Math.max(adventureConfig.noticeMs,noticePages(currentNotice.text).length*1600)
+    const timer=setTimeout(()=>setNotices(q=>q.slice(1)),duration)
+    return ()=>clearTimeout(timer)
+  },[currentNotice,paused])
+  function dismissNotice(){
+    if(paused) setPerkNotice('')
+    else setNotices(q=>q.slice(1))
+  }
   function adventureAction(action) {
     setVisit(current => interact(activeCompound,current,action))
   }
@@ -572,7 +596,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
         </details>
       </aside></FloatingInspector>}
     </WorkspaceFrame>
-    <VisitNotifications warning={nearbyTrapWarning} notice={perkNotice} iso={iso} onDismiss={() => {setPerkNotice(''); setAdventureNotice('')}} />
+    <VisitNotifications warning={nearbyTrapWarning} notice={perkNotice} iso={iso} onDismiss={dismissNotice} />
     {isActive && visit.pendingAction && <TrapDecisionDialog trap={pendingTrap} tools={pendingTools} actionKind={visit.pendingAction.kind} disabled={decisionSubmitting} onResolve={resolveTrapDecision} />}
     {challengeHouse && terminal && <ChallengeResults guestResultRef={iso ? guestResultRef : null} house={challengeHouse} visit={visit} onReplay={onRestart} onHouses={() => onHome(visit)} />}
   </main>

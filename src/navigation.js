@@ -27,9 +27,16 @@ export function isWalkableTile(compound, point, visit = null) {
   return true
 }
 
+// Adventure doors close one edge, never a floor tile or an engine trap.
+export function closedPassage(visit,from,to) {
+  const at=(a,b)=>a.x===b.x && a.y===b.y
+  return visit?.adventure?.sites.find(s=>s.type==='door' && s.status!=='done' &&
+    ((at(from,s) && at(to,s.to)) || (at(to,s) && at(from,s.to))))
+}
+
 export function walkableNeighbors(compound, point, visit = null) {
   return DIRECTIONS.map(({ x, y }) => ({ x: point.x + x, y: point.y + y }))
-    .filter((next) => isWalkableTile(compound, next, visit))
+    .filter((next) => isWalkableTile(compound, next, visit) && !closedPassage(visit,point,next))
 }
 
 export function relocatePersonalEntrance(compound, point) {
