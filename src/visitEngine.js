@@ -1,3 +1,4 @@
+import {startAdventure, trackAdventure, absorbTrap} from './adventure.js'
 import { TRAP_TYPES } from './traps.js'
 import { createVisitPerkState, HOST_PERK_CONFIG } from './perks.js'
 import { EQUIPMENT_CATALOG, toolsForTrapEncounter, consumeToolUse } from './equipment.js'
@@ -36,7 +37,7 @@ export function createVisit(compound, { id = globalThis.crypto?.randomUUID?.() ?
   }
   visit.plannedSteps = minimumSteps
   if (key(visit.target) === key(entrance)) visit.stage = 'returning'
-  return visit
+  return startAdventure(compound,visit)
 }
 
 function event(visit, type, message, trapId = null, details = {}) {
@@ -97,6 +98,7 @@ function applyDamage(visit, damage, source, trap) {
     event(visit, 'shield', `מגן החירום ספג פגיעה של ${actualDamage} נקודות.`, trap.id, { amount: actualDamage, source })
     return 0
   }
+  if (trap && absorbTrap(visit,actualDamage)) return 0
   guest.health -= actualDamage
   guest.damageTaken += actualDamage
   event(visit, 'damage', `${trap.name}: ${actualDamage} נזק. נותרו ${guest.health} נקודות חיים.`, trap.id, { amount: actualDamage, source, healthAfter: guest.health })
@@ -337,7 +339,7 @@ export function advanceVisit(compound, currentVisit, command = 'auto') {
   if (next !== currentVisit && next.outcome !== 'active' && next.gameplayTimer?.runningSince != null) {
     next.gameplayTimer = { elapsedMs: elapsedGameplayMs(currentVisit), runningSince: null }
   }
-  return next
+  return next===currentVisit ? next : trackAdventure(next)
 }
 
 function resolvePendingTrapState(compound, currentVisit, activate = true, toolId = null) {
@@ -384,7 +386,7 @@ export function resolvePendingTrap(compound, currentVisit, activate = true, tool
   if (next !== currentVisit && next.outcome !== 'active' && next.gameplayTimer?.runningSince != null) {
     next.gameplayTimer = { elapsedMs: elapsedGameplayMs(currentVisit), runningSince: null }
   }
-  return next
+  return next===currentVisit ? next : trackAdventure(next)
 }
 
 export function loadVisitResults(storage = globalThis.localStorage) {

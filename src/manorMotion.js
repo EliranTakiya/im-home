@@ -1,3 +1,4 @@
+import {siteGlyph} from './adventureConfig.js'
 import { createCamera } from './manorCamera.js'
 import { createContactLight, createAtmosphere } from './manorLight.js'
 import { createGuardianPainter, guardianTimeline } from './manorGuardian.js'
@@ -129,6 +130,25 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
       if(!visible(x,y,trap.trapType==='gas'?128*(trap.effect?.radius??1)+85:160)) continue
       const visual=trapVisual(trap,visit,t-(activations.get(trap.id)??-Infinity))
       if(visual) paintTrap(c,img,trap,visual,t,quality)
+    }
+    for(const site of visit.adventure?.sites ?? []){
+      const [x,y]=project(site)
+      if(!visible(x,y,70)) continue
+      c.save()
+      c.translate(x+31,y-14)
+      c.fillStyle='#181423'
+      c.strokeStyle=site.status==='done'?'#75e3bd':'#ffdc8a'
+      c.lineWidth=2
+      c.beginPath()
+      c.arc(0,0,16,0,Math.PI*2)
+      c.fill()
+      c.stroke()
+      c.fillStyle=c.strokeStyle
+      c.font='bold 21px sans-serif'
+      c.textAlign='center'
+      c.textBaseline='middle'
+      c.fillText(siteGlyph(site),0,1)
+      c.restore()
     }
     const end=clamp((t-finish)/900)
     const won=visit.outcome==='completed'

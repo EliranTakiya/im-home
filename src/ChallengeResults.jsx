@@ -1,3 +1,4 @@
+import {AdventureSummary} from './AdventureHud.jsx'
 import { calculateVisitScore } from './visitEngine.js'
 import { evaluateChallengeMedal } from './challenges/progress.js'
 import { elapsedGameplayMs, formatGameplayTime } from './gameTimer.js'
@@ -25,6 +26,7 @@ export default function ChallengeResults({ house, visit, onReplay, onHouses, gue
       <span className={`challenge-result-medal ${success ? `result-${medal}` : 'result-failure'}`} aria-hidden="true">{success ? MEDALS[medal].glyph : '×'}</span>
       <p>{success ? MEDALS[medal].copy : visit.outcome === 'dead' ? 'נקודות החיים אזלו במהלך הביקור.' : 'הביקור הסתיים לפני השלמת היעד והחזרה לכניסה.'}</p>
       <div className="challenge-result-stats"><span><small>זמן משחק</small><b>{gameplayTime}</b></span><span><small>צעדים</small><b>{visit.guest.stepsTaken}</b></span><span><small>מסלול מינימלי</small><b>{visit.minimumSteps}</b></span><span><small>חיים שנותרו</small><b>{visit.guest.health}</b></span><span><small>ניקוד</small><b>{score.total}</b></span></div>
+      {visit.adventure && <AdventureSummary adventure={visit.adventure} />}
       <div className="challenge-result-reward"><small>{success ? 'הישג שנשמר' : 'פרס השלמה'}</small><b>{success ? `${house.title} · ${MEDALS[medal].title}` : 'לא הוענק פרס השלמה'}</b></div>
   </WideModal>
 }

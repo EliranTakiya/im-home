@@ -1,3 +1,6 @@
+import {AdventureHud, SiteMarker} from './AdventureHud.jsx'
+import {startAdventure, interact} from './adventure.js'
+import {adventureConfig} from './adventureConfig.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { advanceVisit, calculateVisitScore, clearActiveVisit, resolvePendingTrap, saveActiveVisit, saveVisitResult } from './visitEngine.js'
 import { activatePerk, canRevealHiddenTraps, loadPerkStore, PERK_CATALOG, savePerkStore } from './perks.js'
@@ -52,6 +55,7 @@ function OriginalMap({ compound, visit, decor = [], material = '', guardian = nu
           {room && x === room.x && y === room.y && <span className="visit-room-label">{room.label}</span>}
           {entrance && <span className="visit-entrance-label">כניסה</span>}
           {decoration && <span className="visit-decor" title={decoration.label} aria-hidden="true">{decoration.glyph}</span>}
+          {visit.adventure && <SiteMarker sites={visit.adventure.sites} x={x} y={y} />}
           {discovered && <span className={`visit-trap visit-trap-${trap.trapType} ${triggered ? 'visit-trap-triggered' : ''}`} title={TRAP_TYPES[trap.trapType]?.name}>{trapColors[trap.trapType]}</span>}
         </div>
       })}
@@ -150,7 +154,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
     }
     const configuredPerks = challengeHouse.guardianPerks ?? []
     const perks = initialVisit.perks ?? { selections: { owner: configuredPerks, guest: [] }, active: { owner: [], guest: [] }, activations: { owner: {}, guest: {} }, effectLedger: [], events: [] }
-    return resumeGameplayTimer({
+    return startAdventure(compound,resumeGameplayTimer({
       ...initialVisit,
       visitType: 'challenge',
       mapSource: initialVisit.mapSource ?? 'challenge-catalog',
@@ -158,7 +162,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
       ownerMode: 'ai',
       guardian: initialVisit.guardian ?? createGuardianState(initialVisit.id, challengeHouse.guardianDifficulty ?? 'normal'),
       perks: { ...perks, ownerActor: 'guardian', selections: { ...perks.selections, owner: perks.selections?.owner?.length ? perks.selections.owner : configuredPerks } },
-    })
+    }))
   })
   const outcomeSoundRef = useRef(visit.outcome === 'active' ? '' : `${visit.id}:${visit.outcome}`)
   const [decisionSubmittedFor, setDecisionSubmittedFor] = useState(null)
@@ -169,7 +173,22 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   const [hostTrapTile, setHostTrapTile] = useState('')
   const [clockNow, setClockNow] = useState(0)
   const [perkStore, setPerkStore] = useState(() => loadPerkStore())
-  const [perkNotice, setPerkNotice] = useState('')
+  const [manualNotice, setPerkNotice] = useState('')
+  const [adventureNotice, setAdventureNotice] = useState('')
+  const perkNotice = manualNotice || adventureNotice
+  const noticeId = visit.adventure?.notice?.id
+  const noticeText = visit.adventure?.notice?.text
+  const seenNotice = useRef(noticeId)
+  useEffect(() => {
+    if (!noticeId || seenNotice.current === noticeId) return
+    seenNotice.current = noticeId
+    const show = setTimeout(() => setAdventureNotice(noticeText), 0)
+    const hide = setTimeout(() => setAdventureNotice(''), adventureConfig.noticeMs)
+    return () => {clearTimeout(show); clearTimeout(hide)}
+  }, [noticeId, noticeText])
+  function adventureAction(action) {
+    setVisit(current => interact(activeCompound,current,action))
+  }
   const newestEvent = visit.events.at(-1)
   const newestEventKey = newestEvent ? `${visit.id}:${visit.events.length - 1}:${newestEvent.turn}:${newestEvent.type}:${newestEvent.trapId ?? ''}` : ''
   const journalVisitIdRef = useRef(visit.id)
@@ -253,6 +272,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
       const command = keyCommands[event.key]
       if (!command || (event.target instanceof HTMLElement && event.target.closest('input,textarea,select,[contenteditable="true"]'))) return
       if (visitRef.current.pendingAction) return
+      if (document.querySelector('.adventure-dialog[open]')) return
       event.preventDefault()
       performMove(command)
     }
@@ -451,9 +471,12 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
         <div className="visit-hud" aria-label="מצב משחק">
           <div className={`visit-hud-item visit-hud-health ${latestDamage ? 'visit-hud-damaged' : ''}`}><span>חיים</span><b key={`health-${guest.health}-${guest.turns}`}>{guest.health}</b></div>
           <div className="visit-hud-item visit-hud-energy"><span>אנרגיה</span><b>{visit.spectator?.energy ?? 0}/{visit.spectator?.maxEnergy ?? 0}</b></div>
-          <div className="visit-hud-item visit-hud-steps"><span>צעדים שבוצעו</span><b>{guest.stepsTaken}</b></div>
+          {visit.adventure
+            ? <div className="visit-hud-item visit-hud-steps"><span>בוצעו / נותרו</span><b dir="ltr">{guest.stepsTaken} / {Math.max(0,visit.stepBudget-guest.stepsTaken)}</b></div>
+            : <div className="visit-hud-item visit-hud-steps"><span>צעדים שבוצעו</span><b>{guest.stepsTaken}</b></div>}
           <div className="visit-hud-item visit-hud-time"><span>זמן משחק</span><b>{gameplayTime}</b></div>
           <div className="visit-hud-item visit-hud-score"><span>ניקוד</span><b key={score.total}>{score.total}</b></div>
+          {visit.adventure && <AdventureHud visit={visit} compound={activeCompound} act={adventureAction} />}
         </div>
         {equipmentOpen && <FloatingInspector title="תיק הציוד" eyebrow="ציוד אורח" onClose={() => setEquipmentOpen(false)} className="visit-equipment-inspector">
           <div className="visit-hud-equipment-popover" role="region" aria-label="תיק הכלים">
@@ -549,7 +572,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
         </details>
       </aside></FloatingInspector>}
     </WorkspaceFrame>
-    <VisitNotifications warning={nearbyTrapWarning} notice={perkNotice} iso={iso} onDismiss={() => setPerkNotice('')} />
+    <VisitNotifications warning={nearbyTrapWarning} notice={perkNotice} iso={iso} onDismiss={() => {setPerkNotice(''); setAdventureNotice('')}} />
     {isActive && visit.pendingAction && <TrapDecisionDialog trap={pendingTrap} tools={pendingTools} actionKind={visit.pendingAction.kind} disabled={decisionSubmitting} onResolve={resolveTrapDecision} />}
     {challengeHouse && terminal && <ChallengeResults guestResultRef={iso ? guestResultRef : null} house={challengeHouse} visit={visit} onReplay={onRestart} onHouses={() => onHome(visit)} />}
   </main>

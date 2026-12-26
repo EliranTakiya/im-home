@@ -1,0 +1,55 @@
+import {findShortestPath} from './navigation.js'
+import {adventureConfig as config} from './adventureConfig.js'
+
+function randomStream(seed) {
+  let n=1
+  for (const ch of seed) n=(Math.imul(n,31)+ch.codePointAt(0))>>>0
+  return size=>{ n=(Math.imul(n,1664525)+1013904223)>>>0; return Math.floor(n/4294967296*size) }
+}
+
+const generators={
+  pattern(draw){
+    const pool=[...config.symbols]
+    const cycle=Array.from({length:config.puzzles.pattern.length},()=>pool.splice(draw(pool.length),1)[0])
+    const sequence=Array(config.repeats).fill(cycle).flat()
+    const answer=sequence.pop()
+    return {question:'מהו הסמל הבא בתבנית?',line:sequence.join('  ')+'  ?',options:[...config.symbols],answer}
+  },
+  sum(draw){
+    const {min,range}=config.puzzles.sum
+    const a=min+draw(range), b=min+draw(range), offset=draw(3)
+    return {question:'מהו המספר החסר?',line:a+' + ? = '+(a+b),options:[0,1,2].map(i=>String(b+i-offset)),answer:String(b)}
+  },
+}
+export const sameTile=(a,b)=>a.x===b.x && a.y===b.y
+
+export function validatePlan(compound,visit,sites) {
+  const errors=[], ids=new Set(), tiles=new Set()
+  const sorted=new Set()
+  for(const s of sites){
+    const tile=s.x+':'+s.y
+    if(!s.id || ids.has(s.id) || tiles.has(tile)) errors.push('duplicate')
+    ids.add(s.id); tiles.add(tile)
+    const path=findShortestPath(compound,visit.entrance,s)
+    if(path.length<2 || compound.items.some(i=>i.type==='trap' && sameTile(i,s))) errors.push('placement')
+    if(s.mandatory && path.length+findShortestPath(compound,s,visit.target).length-2+visit.minimumSteps/2>visit.stepBudget) errors.push('budget')
+    if(s.puzzle && (!s.puzzle.options.includes(s.puzzle.answer) || s.limit<1)) errors.push('puzzle')
+    if(s.repeatable && s.rewards?.length && !s.maxUses) errors.push('unbounded')
+    if(s.rewards?.some(r=>Math.abs(r.steps??0)>config.caps.steps || Math.abs(r.health??0)>config.caps.health || (r.item && !config.items[r.item]))) errors.push('reward')
+  }
+  for(let i=0;i<sites.length;i++) for(const s of sites){
+    if((s.requires??[]).every(id=>sorted.has(id))) sorted.add(s.id)
+  }
+  if(sorted.size!==ids.size) errors.push('dependency')
+  return errors
+}
+
+export function createPlan(compound,visit) {
+  const draw=randomStream(visit.id)
+  const sites=config.sites.map(def=>{
+    return {...def,status:'ready',attempts:0,limit:config.attempts,
+      puzzle:def.challenge?generators[def.challenge](draw):null,
+      rewards:structuredClone(config.rewards[def.type])}
+  })
+  return validatePlan(compound,visit,sites).length ? [] : sites
+}

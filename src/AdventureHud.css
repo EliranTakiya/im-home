@@ -1,0 +1,50 @@
+.visit-shell .visit-hud:has(.adv-launch){grid-template-columns:repeat(5,minmax(0,1fr)) minmax(58px,1.15fr)}
+.visit-hud button.adv-launch{display:grid;align-content:center;justify-items:center;min-width:0;min-height:0;padding:0;border:1px solid #be9151;border-radius:6px;background:linear-gradient(#4b3925,#241d1b);color:#ffe0a0;line-height:1.08;font-size:clamp(10px,1.45vh,14px);touch-action:manipulation}
+.visit-hud button.adv-launch[data-ready=true]{background:#f1c27b;color:#241916;box-shadow:inset 0 0 0 1px #fff1c0}
+.adventure-marker{position:absolute;z-index:4;inset-inline-end:0;top:0;border-radius:50%;display:grid;place-items:center;background:#221924;color:#ffda8c;border:1px solid;width:1.35em;height:1.35em;font-size:clamp(10px,1.7vw,19px);pointer-events:none}
+.adventure-marker[data-state=done]{color:#82ebc4}
+.adventure-dialog{box-sizing:border-box;margin:auto;width:min(490px,100vw - 22px - env(safe-area-inset-left) - env(safe-area-inset-right));max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:0 12px 12px;border:1px solid #ac804a;border-radius:15px;color:#f6e7d0;background:radial-gradient(ellipse at top,#382d26,#16141a);box-shadow:0 14px 45px #000a;overscroll-behavior:contain;font:inherit;overflow:auto}
+.adventure-dialog::backdrop{background:#090611aa}
+.adventure-dialog header,.adventure-dialog nav,.adv-options{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.adventure-dialog header{justify-content:space-between;position:sticky;top:0;background:#302720;z-index:1;padding:5px 0;color:#ffe1a4;font-size:14px}
+.adventure-dialog button{font:inherit;font-weight:700;font-size:14px;min-height:42px;min-width:42px;touch-action:manipulation;padding:4px 8px;border-radius:8px;border:1px solid #916e42;background:#292224;color:#f6dfb6;cursor:pointer}
+.adventure-dialog button:is(:hover,:focus-visible,[aria-pressed=true]),.adv-options button{background:#f0c582;color:#261c14}
+.adventure-dialog button:disabled{opacity:.48;cursor:default}
+.adventure-dialog nav button,.adv-options button{flex:1 1 auto}
+.adventure-dialog section{padding:10px 2px 0;font-size:15px;line-height:1.5}
+.adventure-dialog p{margin:5px 0;padding:4px 0;border-bottom:1px solid #b58d5136}
+.adventure-dialog small{display:block;color:#d8c4ac;margin:8px 0}
+.adv-sequence{text-align:center;letter-spacing:3px;font-size:21px}
+.adv-options button{font-size:17px}
+.adv-summary{font-size:14px;text-align:start;padding:6px;color:#f6d89d}
+.adv-summary summary{cursor:pointer}
+.adv-error{color:#ff9d8c}
+.adv-success{color:#8ee7bc}
+/* On short 2D rails let the journal list scroll inside its own frame. */
+@media(orientation:landscape) and (max-height:390px){
+  .visit-shell:not([data-pad-side]):has(.adv-launch) .visit-control-rail .guardian-status-panel{
+    flex-direction:column;align-items:stretch;gap:2px;min-height:0;padding:3px
+  }
+  .visit-shell:not([data-pad-side]):has(.adv-launch) .visit-control-rail .visit-live-journal{
+    flex:1 1 0;height:auto;min-height:36px;padding:3px
+  }
+}
+@media(orientation:portrait) and (max-height:620px){
+  .visit-shell:not([data-pad-side]):has(.adv-launch) .visit-header{
+    height:40px;min-height:40px;flex-basis:40px;align-items:center;padding-block:0
+  }
+  .visit-shell:not([data-pad-side]):has(.adv-launch) .visit-header h1{font-size:14px;margin:0;line-height:1.1}
+  .visit-shell:not([data-pad-side]):has(.adv-launch) .visit-world-panel{padding-block:4px;gap:3px}
+  .visit-shell:not([data-pad-side]):has(.adv-launch) .visit-secondary-status{gap:2px;padding-inline:2px}
+  .visit-shell:not([data-pad-side]):has(.adv-launch) .visit-control-rail .visit-live-journal{
+    height:40px;min-height:0;padding:3px
+  }
+  .visit-shell:not([data-pad-side]):has(.adv-launch) .visit-secondary-status span{flex-direction:row}
+  .visit-shell:not([data-pad-side]):has(.adv-launch) .visit-control-rail .guardian-status-panel{
+    flex-direction:column;gap:2px;padding:3px
+  }
+}
+@media(prefers-reduced-motion:no-preference){
+  .adv-success,.adv-error,.adv-launch[data-ready=true],.adventure-dialog[open] section{animation:adv-in .2s ease-out}
+  @keyframes adv-in{from{opacity:.55;transform:translateY(3px)}}
+}
