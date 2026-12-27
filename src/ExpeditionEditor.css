@@ -1,0 +1,6 @@
+.exp-editor{width:min(94vw,870px);max-height:88dvh;overflow:auto;border:1px solid #bb9458;border-radius:16px;padding:16px;color:#ffecc0;background:linear-gradient(150deg,#30271e,#10131d);font:14px/1.45 system-ui}
+.exp-editor::backdrop{background:#06070adb}
+.exp-editor button,.exp-editor select{background:#30271e;color:#ffe6b8;padding:6px;border:1px solid #bd9154;border-radius:5px;min-height:36px}
+.exp-editor .exp-grid{direction:ltr;display:grid;overflow:auto;gap:2px}
+.exp-editor .exp-grid button:disabled{opacity:.22}
+.exp-editor button:focus-visible,.exp-editor button:hover{outline:2px solid gold}

@@ -1,3 +1,5 @@
+import ExpeditionEditor from './ExpeditionEditor.jsx'
+import {validSites} from './expedition.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ROOM_COST, calculateBuildBudget, changeTrapType, createCompoundData, entranceSide, loadCompound, loadSavedItems, moveItem, placePassageTile, placeRoom, placeTrap, removeItem, removePassageTile, saveCompound as saveCompoundData, spentBudget, updateTrapSettings } from './compound.js'
 import { calculateTrapPrice, createTrapData, DEFAULT_TRAP_TYPE, TRAP_TYPES, TRAP_TYPE_LIST } from './traps.js'
@@ -130,7 +132,7 @@ function TrapDialog({ initial, available, onConfirm, onCancel, onDelete }) {
   </dialog>
 }
 
-function BuilderToolbar({ tool, setTool, moveId, setMoveId, selectedItem, selectedTrapType, onAddTrap, onRemove, onSave, savedMessage, saveDisabled, open = false, onClose, floating = false }) {
+function BuilderToolbar({ design, tool, setTool, moveId, setMoveId, selectedItem, selectedTrapType, onAddTrap, onRemove, onSave, savedMessage, saveDisabled, open = false, onClose, floating = false }) {
   const selectedDefinition = TRAP_TYPES[selectedTrapType]
 
   return <aside id="builder-tools" className={`builder-toolbar ${floating ? 'builder-toolbar-floating' : ''} ${open ? 'toolbar-open' : ''}`}>
@@ -157,6 +159,7 @@ function BuilderToolbar({ tool, setTool, moveId, setMoveId, selectedItem, select
     {selectedItem && <div className="selected-item-card"><b>{selectedItem.label}</b><p>אפשר להזיז את החדר או להסיר אותו.</p></div>}
 
     <div className="toolbar-hint"><span>ⓘ</span><p>חדרים ומלכודות אפשר להזיז או להסיר. מלכודות אפשר להציב במסדרון ובשטח פנוי.</p></div>
+    {design}
     <button className="save-button" onClick={onSave} disabled={saveDisabled}><span>{savedMessage ? '✓ נשמר' : 'שמירת המתחם'}</span><span>⌑</span></button>
   </aside>
 }
@@ -352,6 +355,7 @@ export default function Builder({ onHome }) {
   }
 
   function saveCompound() {
+    if(!validSites(compound,mapTemplate.adventureSites??[])){setNotice('בדקו את תחנות המסע לפני השמירה');return}
     if (!validVisitDestination) { setNotice('בחרו ושמרו יעד ביקור נגיש לפני שמירת המתחם.'); return }
     if (!routeAnalysis.reachable) { setNotice('אי אפשר לשמור מתחם ללא מסלול חוקי ליעד.'); return }
     try { saveCompoundData(compound); setSavedMessage(true); setNotice('המתחם נשמר בדפדפן הזה.') }
@@ -364,7 +368,7 @@ export default function Builder({ onHome }) {
     setMoveId(null)
   }
 
-  const toolbar = <BuilderToolbar tool={tool} setTool={setTool} moveId={moveId} setMoveId={setMoveId} selectedItem={selectedItem} selectedTrapType={selectedTrapType} onAddTrap={() => setEditor({ type: 'trap', visibility: 'visible', ...createTrapData(selectedTrapType) })} onRemove={removeSelected} onSave={saveCompound} savedMessage={savedMessage} saveDisabled={!routeAnalysis.reachable || !validVisitDestination} open={toolbarOpen} onClose={() => setToolbarOpen(false)} floating={Boolean(selectedItem)} />
+  const toolbar = <BuilderToolbar design={<ExpeditionEditor compound={compound} update={patch=>setMapTemplate(m=>({...m,...patch}))}/>} tool={tool} setTool={setTool} moveId={moveId} setMoveId={setMoveId} selectedItem={selectedItem} selectedTrapType={selectedTrapType} onAddTrap={() => setEditor({ type: 'trap', visibility: 'visible', ...createTrapData(selectedTrapType) })} onRemove={removeSelected} onSave={saveCompound} savedMessage={savedMessage} saveDisabled={!routeAnalysis.reachable || !validVisitDestination} open={toolbarOpen} onClose={() => setToolbarOpen(false)} floating={Boolean(selectedItem)} />
   const utilityRail = <div className="builder-utility-rail"><MapLegend /><button type="button" className="map-analysis-toggle" aria-expanded={analysisOpen} onClick={() => setAnalysisOpen((current) => !current)}>{analysisOpen ? 'סגירת ניתוח מסלולים' : 'ניתוח מסלולים'}</button>{analysisOpen && <RouteAnalysis analysis={routeAnalysis} onClose={() => setAnalysisOpen(false)} />}</div>
   const inspector = selectedItem && <FloatingInspector
     title={selectedItem.label}

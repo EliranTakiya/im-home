@@ -23,6 +23,8 @@ export const adventureConfig = {
     tonic:{name:'שיקוי מרפא',icon:'✚',description:'לשימוש מתוך התיק לאחר פגיעה.',scope:'visit',rarity:'uncommon',use:'heal',health:25,limit:1},
     ward:{name:'קמע הגנה',icon:'◈',description:'סופג פגיעה אחת ממלכודת אחרי מגן החירום.',rarity:'common',scope:'visit',use:'trapDamage',limit:1}},
   objectives:[
+    {id:'room',name:'פתרון חדרי החידות',type:'room'},
+    {id:'timed',name:'אתגרי שעון החול',type:'timed'},
     {id:'chest',name:'פתיחת התיבות',type:'chest'},
     {id:'key',name:'איסוף מפתח הכסף',type:'key'},
     {id:'door',name:'פתיחת דלת הגלריה',type:'door'},
@@ -36,6 +38,9 @@ export const adventureConfig = {
 
 export function siteGlyph(s) {
   if(s.status!=='done'){
+    if(s.type==='timed') return '◷'
+    if(s.type==='room') return '◇'
+    if(s.type==='secret') return '✦'
     if(s.type==='door') return '▥'
     if(s.type==='key') return '⚿'
     if(s.type==='chest') return s.key?'▣':'▤'

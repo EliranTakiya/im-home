@@ -136,6 +136,7 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
       if(visual) paintTrap(c,img,trap,visual,t,quality)
     }
     for(const site of visit.adventure?.sites ?? []){
+      if(site.hidden) continue
       const [x,y]=project(site)
       if(!visible(x,y,70)) continue
       c.save()

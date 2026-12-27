@@ -60,10 +60,10 @@ export function validatePlan(compound,visit,sites) {
 
 export function createPlan(compound,visit) {
   const draw=randomStream(visit.id)
-  const sites=config.sites.map(def=>{
-    return {...structuredClone(def),status:'ready',attempts:0,limit:config.attempts,
+  const sites=(compound.map.adventureSites??config.sites).map(def=>{
+    return {...structuredClone(def),status:'ready',attempts:0,limit:def.limit??config.attempts,
       puzzle:def.challenge?generators[def.challenge](draw):null,
-      rewards:structuredClone(config.rewards[def.type]??[])}
+      rewards:structuredClone(config.rewards[def.type]??(def.challenge?config.rewards.checkpoint:[]))}
   })
   return validatePlan(compound,visit,sites).length ? [] : sites
 }
