@@ -1,3 +1,5 @@
+import Citadel from './Citadel.jsx'
+import {challengeAchievementStats} from './challenges/progress.js'
 import { useCallback, useEffect, useState } from 'react'
 import Builder from './Builder.jsx'
 import VisitGame from './VisitGame.jsx'
@@ -42,6 +44,7 @@ function App() {
   const [visitDraft, setVisitDraft] = useState(null)
   const [visitSaveError, setVisitSaveError] = useState('')
   const [challengeProgress, setChallengeProgress] = useState(() => loadChallengeProgress())
+  const stats=challengeAchievementStats(challengeProgress)
   const [activeChallenge, setActiveChallenge] = useState(() => loadActiveChallenge())
   const [challengeDraft, setChallengeDraft] = useState(null)
 
@@ -62,6 +65,11 @@ function App() {
       pressedSoundTarget = null
     }
     const pressedTarget = (event) => {
+      if(event.target instanceof Element && event.target.closest('.preparation-game-shell button:disabled,.hero-actions button:disabled')){
+        audioManager.unlockFromUserGesture()
+        audioManager.playSound('close')
+        return
+      }
       const target = event.target instanceof Element ? event.target.closest('button:not(:disabled),a[href],[role="button"]') : null
       target?.classList.add('is-physically-pressed')
       if (target) {
@@ -103,7 +111,7 @@ function App() {
   useEffect(() => {
     const context = musicContextForScreen(screen, challengeDifficulty)
     if (context) audioManager.setMusicContext(context)
-    // Preparation and other internal menus intentionally leave the current track untouched.
+    if(!['loading','visit','challenge-visit'].includes(screen)) audioManager.setScene({id:'old-manor',ambient:true})
   }, [screen, challengeDifficulty])
 
   const finishStartup = useCallback(() => setScreen('home'), [])
@@ -275,7 +283,7 @@ function App() {
     {screen === 'loading' && <OfficialLoadingScreen appReady={appReady} onReady={finishStartup} />}
     <OrientationPrompt active={screen === 'home'} />
     <GameShell className={`command-center-shell ${screen === 'home' ? '' : 'shell-inactive'}`}><main className="game-shell command-center" dir="rtl" style={{ display: screen === 'home' ? 'block' : 'none' }}>
-      <header className="topbar">
+      <div className="night-view"><Citadel/><div className="motes"/></div><header className="topbar">
         <a className="brand" href="#home" aria-label="I’m Home — מסך הבית">
           <span className="brand-mark"><HomeMark /></span>
           <span className="brand-name">I’M <b>HOME</b><small>הבית הוא רק ההתחלה</small></span>
@@ -284,35 +292,35 @@ function App() {
           <a className="nav-active" href="#home">ראשי</a>
           <a href="#world">העולם</a>
           <a href="#about">על המשחק</a>
-          <button type="button" className="audio-settings-trigger" onClick={() => setAudioSettingsOpen(true)}>הגדרות שמע</button>
+          <button type="button" className="audio-settings-trigger" onClick={() => {audioManager.playSound('open');setAudioSettingsOpen(true)}}>הגדרות</button>
         </nav>
-        <div className="top-status"><span className="status-dot" /> <span>שרתים פעילים</span><i /></div>
+        <div className="top-status"><span className="status-dot" /> <span>משחק מקומי</span><i /></div>
       </header>
 
       <section className="hero-section" id="home">
         <div className="hero-copy">
           <div className="eyebrow"><span /> הבית שלך. החוקים שלך.</div>
-          <h1>כולם רוצים<br />להיכנס.<br /><em>תן להם לנסות.</em></h1>
+          <h1 dir="ltr">I’M <em>HOME</em></h1>
           <p className="hero-description">בנה מתחם שאי אפשר לשכוח. גלה את החולשות של אחרים. וכשמישהו מגיע אליך — תגרום לו להתחרט.</p>
           <div className="hero-actions">
             <button className="primary-button" onClick={() => setScreen('builder')}>
               <span>My Home · הבית שלי</span><span className="button-arrow" aria-hidden="true">←</span>
             </button>
-            <button className="secondary-button" onClick={() => setScreen('challenge-selection')}><span className="play-icon">◆</span> AI Challenge</button>
-            <button className="secondary-button" onClick={() => { setVisitSaveError(''); setScreen('visit-selection') }}><span className="play-icon">▶</span> Start a Visit</button>
-            <button className="secondary-button visit-coming-soon" disabled><span className="play-icon">⌂</span> Visit Other Players · Coming Soon</button>
+            <button className="secondary-button" onClick={() => setScreen('challenge-selection')}><span className="play-icon">◆</span> AI Challenge · בתי אתגר</button>
+            <button className="secondary-button" onClick={() => { setVisitSaveError(''); setScreen('visit-selection') }}><span className="play-icon">▶</span> Start a Visit · ביקור</button>
+            <button className="secondary-button visit-coming-soon" disabled><span className="play-icon">⌂</span> Visit Other Players · Coming Soon · בקרוב</button>
             {visit?.session.outcome === 'active' && <button className="secondary-button" onClick={continueVisit}><span className="play-icon">▶</span> Continue Visit · ביקור רגיל</button>}
-            {activeChallenge?.visit?.outcome === 'active' && <button className="secondary-button" onClick={continueChallenge}><span className="play-icon">▶</span> Continue AI Challenge</button>}
+            {activeChallenge?.visit?.outcome === 'active' && <button className="secondary-button" onClick={continueChallenge}><span className="play-icon">▶</span> Continue AI Challenge · המשך אתגר</button>}
             {visitSaveError && <p className="home-visit-error" role="status">{visitSaveError}</p>}
             <a className="secondary-button" href="#world"><span className="play-icon">▶</span> גלו את העולם</a>
           </div>
-          <div className="hero-footnote"><span className="footnote-line" /> המשחק נמצא בפיתוח <span className="footnote-separator">·</span> הבית הראשון נבנה עכשיו</div>
+          <div className="hero-footnote"><span className="footnote-line" /> המשחק נמצא בפיתוח <span className="footnote-separator">·</span> ההתקדמות נשמרת במכשיר</div>
         </div>
 
-        <aside className="command-overview" aria-label="לוח מצב המשחק">
-          <div className="command-overview-head"><span className="command-live-mark" /><div><small>GAME COMMAND CENTER</small><b>מרכז הפיקוד שלך</b></div><span className="command-index">01 / 03</span></div>
-          <div className="command-status-grid"><article><small>הבית שלי</small><b><i /> מוכן לעריכה</b><span>בנייה ושמירת המתחם</span></article><article><small>AI Challenge</small><b>3 בתי אתגר</b><span>התקדמות, ניסיונות והישגים</span></article><article><small>Player Houses</small><b>בקרוב</b><span>ביקור בבתים של שחקנים</span></article></div>
-          <div className="command-overview-foot"><span>הצעד הבא</span><b>בחרו יעד והתחילו לשחק</b><span aria-hidden="true">↙</span></div>
+        <aside className="chronicle" aria-label="לוח מצב המשחק">
+          <div><b>המסע שלי</b><span>{stats.completedHouses} מתוך {stats.houses.length} בתים</span></div>
+          <progress aria-label="בתים שהושלמו" value={stats.completedHouses} max={stats.houses.length}/>
+          <div><span>{stats.totalAttempts} ניסיונות</span><span>{stats.gold+stats.silver+stats.bronze} מדליות</span><span>{stats.achievements.length} הישגים</span></div>
         </aside>
       </section>
 
@@ -326,7 +334,7 @@ function App() {
       <footer className="footer" id="about"><span>© 2026 I’M HOME</span><span>אין כמו בבית. עד שמישהו מנסה להיכנס.</span><span className="version">גרסת פיתוח <i /> 0.1</span></footer>
 
     </main></GameShell>
-    {audioSettingsOpen && <AudioSettings onClose={() => setAudioSettingsOpen(false)} />}
+    {audioSettingsOpen && <AudioSettings onClose={() => {audioManager.playSound('close');setAudioSettingsOpen(false)}} />}
     </>
   )
 }

@@ -361,7 +361,7 @@ export default function Builder({ onHome }) {
     if (!validVisitDestination) { setNotice('בחרו ושמרו יעד ביקור נגיש לפני שמירת המתחם.'); return }
     if (!routeAnalysis.reachable) { setNotice('אי אפשר לשמור מתחם ללא מסלול חוקי ליעד.'); return }
     if(!safeExpedition(compound)){setNotice('נדרש מעקף נגיש ללא מלכודות אל התחנות ואל היעד בתקציב הצעדים.');return}
-    try { saveCompoundData({...compound,appearance:design}); setSavedMessage(true); setNotice('המתחם נשמר בדפדפן הזה.') }
+    try { saveCompoundData({...compound,appearance:design}); setSavedMessage(true); audioManager.playSound('success'); setNotice('המתחם נשמר בדפדפן הזה.') }
     catch { setNotice('שמירה נכשלה. בדקו שהדפדפן מאפשר אחסון מקומי.') }
     window.setTimeout(() => setSavedMessage(false), 2200)
   }

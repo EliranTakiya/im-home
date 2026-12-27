@@ -58,7 +58,7 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
     request=requestAnimationFrame(draw)
     const minimum=budget(t)
     if(t-last<minimum || !canvas.width || !canvas.height) return
-    const quality=minimum>15 ? .5 : 1
+    const quality=minimum>15 || document.documentElement?.dataset?.detail==='low' ? .5 : 1
     const dt=Math.min(64,t-last)
     last=t
     const next=read()

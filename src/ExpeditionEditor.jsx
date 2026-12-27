@@ -25,7 +25,7 @@ export default function ExpeditionEditor({compound,update,apply}){
       <button onClick={()=>dialog.current.close()}>חזרה לעורך</button>
       <h3>תחנות מסע · {sites.length}/24</h3>
       <details><summary>סטודיו לעיצוב הבית</summary><DesignStudio compound={compound} apply={apply}/></details>
-      <select aria-label="סוג תחנה" value={kind} onChange={e=>{setKind(e.target.value);setExit(null)}}>
+      <h3>תחנות, חפצים ומעברים</h3><select aria-label="סוג תחנה" value={kind} onChange={e=>{setKind(e.target.value);setExit(null)}}>
         {Object.entries(templates).map(([id,t])=><option key={id} value={id}>{t.name}</option>)}
       </select>
       {kind==='timed'&&<select aria-label="משך אתגר" value={seconds} onChange={e=>setSeconds(+e.target.value)}>{[20,35,60].map(n=><option key={n} value={n}>{n} שניות</option>)}</select>}

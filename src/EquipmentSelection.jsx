@@ -1,3 +1,4 @@
+import Seal from './Seal.jsx'
 import {audioManager} from './audioManager.js'
 import {ALL_TRAPS} from './traps.js'
 import {loadChallengeProgress,challengeAchievementStats} from './challenges/progress.js'
@@ -55,8 +56,8 @@ export default function EquipmentSelection({ onStart, onCancel, stepLabel = 'ש�
       const chosen = selected.includes(tool.id)
       const level = store.upgrades[tool.id] ?? tool.upgradeLevel
       return <article key={tool.id} className={chosen ? 'equipment-card chosen' : 'equipment-card'}>
-        <div className="equipment-card-top"><span>{tool.type === 'protection' ? 'ציוד הגנה' : 'כלי'}</span><b>{tool.space} מקום</b></div>
-        <h2>{tool.icon} {tool.name}</h2><p>{tool.description}{tool.unlock && " · שדרוג בכל שלושה בתים נוספים"}</p>
+        <div className="equipment-card-top"><span>{wins<tool.unlock?"נעול · ":"זמין · "}{tool.type === 'protection' ? 'ציוד הגנה' : 'כלי'}</span><b>{tool.space} מקום</b></div>
+        <h2><Seal id={tool.id}/>{tool.name}</h2><p>{tool.description}{tool.unlock && " · שדרוג בכל שלושה בתים נוספים"}</p>
         <dl><div><dt>מתאים למלכודת</dt><dd>{tool.compatibleTrapTypes.map((type) => ({ electric: 'חשמלית', gas: 'גז', floor: 'רצפה נופלת', door: 'דלת ננעלת' })[type]??ALL_TRAPS[type].name).join(', ')}</dd></div><div><dt>שימושים לביקור</dt><dd>{tool.usesPerVisit + level}</dd></div><div><dt>שדרוג {level}</dt><dd>{effectLabel(tool, level)}</dd></div><div><dt>זיהוי</dt><dd>{level >= tool.detection.minUpgradeLevel ? `סכנה סמוכה · טווח ${tool.detection.radius + Math.max(0, level - tool.detection.minUpgradeLevel)}` : `נפתח בדרגה ${tool.detection.minUpgradeLevel}`}</dd></div></dl>
         <button disabled={!chosen && wins<tool.unlock} onClick={() => toggle(tool.id)}>{!chosen && wins<tool.unlock?"נפתח לאחר השלמת בתים בארד ומעלה · "+tool.unlock+" · ":null}{chosen ? 'הסרה מהתיק' : 'הוספה לתיק'}</button>
       </article>

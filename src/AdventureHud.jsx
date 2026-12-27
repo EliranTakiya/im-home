@@ -1,3 +1,4 @@
+import Seal from './Seal.jsx'
 import {audioManager} from './audioManager.js'
 import {archiveRelics} from './expedition.js'
 import {useEffect,useRef,useState} from 'react'
@@ -100,7 +101,7 @@ export function AdventureHud({visit,compound,act}) {
           <small>◆ חובה · ◇ רשות · ⚑ אתגר · ⇄ בחירה · ▤ תיבה · ▣ תיבה נעולה · ⚿ מפתח · ▥ דלת</small>
           {a.sites.filter(s=>!s.hidden).map(s=><div key={s.id}>{siteGlyph(s)} {s.name} · {coordinate(s)}{s.to && ' ↔ '+coordinate(s.to)} {s.status==='exhausted'?'· הניסיונות אזלו':s.selected?'· '+rewardText(s.selected):s.visited?'· ביקרתם כאן':''}</div>)}
         </>}
-        {tab==='bag' && <>{items.length?items.map(i=><p key={i.id}>{i.icon} {i.name} × {i.quantity} · {i.description}
+        {tab==='bag' && <>{items.length?items.map(i=><p key={i.id}><Seal id={i.id}/> {i.name} × {i.quantity} · {i.description}
             {i.use==='heal' && <button disabled={visit.guest.health>=adventureConfig.maxHealth || !!visit.pendingAction}
               onClick={()=>act({type:'drink',id:i.id,receipt:a.inventory.uses.length})}>שתייה · עד {i.health} חיים</button>}
           </p>):<p>תיק המסע ריק כרגע.</p>}

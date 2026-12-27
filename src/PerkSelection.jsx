@@ -1,3 +1,4 @@
+import Seal from './Seal.jsx'
 import { useMemo, useState } from 'react'
 import { listPerksForRole, loadPerkStore, savePerkStore, saveVisitPerkSelection, validatePerkSelection } from './perks.js'
 import { DEVELOPMENT_MODE } from './gameConfig.js'
@@ -60,8 +61,8 @@ export default function PerkSelection({ visitId, onStart, onCancel, challengeMod
           const available = DEVELOPMENT_MODE && role === 'owner' || inventory?.owned && (inventory.remainingUses === null || inventory.remainingUses > 0)
           const selected = currentSelection.includes(perk.id)
           return <article key={perk.id} className={`perk-card ${selected ? 'perk-card-selected' : ''} ${!available ? 'perk-card-locked' : ''}`}>
-            <div className="perk-card-icon">{perk.effect === 'reveal-hidden-traps' ? '⌖' : '✦'}</div>
-            <div className="perk-card-copy"><div className="perk-card-meta"><span>{perk.category === 'defense' ? 'הגנתי' : 'התקפי'}</span><span>{DEVELOPMENT_MODE ? 'פתוחה לבדיקות' : available ? inventory.limitKind === 'permanent' ? 'זמינה תמיד' : `נותרו ${inventory.remainingUses} שימושים` : 'נעולה'}</span><span>עד {perk.maxActivationsPerVisit ?? 1} שימושים לביקור</span></div><h3>{perk.name}</h3><p>{perk.description}</p><small>{perk.unlockDescription ?? perk.unlockRequirement}</small></div>
+            <div className="perk-card-icon"><Seal id={perk.id}/></div>
+            <div className="perk-card-copy"><div className="perk-card-meta"><span>{perk.category === 'defense' ? 'הגנתי' : 'התקפי'}</span><span>{DEVELOPMENT_MODE && role==='owner' ? 'פתוחה לבדיקות' : available ? inventory.limitKind === 'permanent' ? 'זמינה תמיד' : `נותרו ${inventory.remainingUses} שימושים` : 'נעולה'}</span><span>עד {perk.maxActivationsPerVisit ?? 1} שימושים לביקור</span></div><h3>{perk.name}</h3><p>{perk.description}</p><small>{perk.unlockDescription ?? perk.unlockRequirement}</small></div>
             <button type="button" disabled={!available || perk.status !== 'implemented'} onClick={() => toggle(perk.id)}>{selected ? 'נבחרה' : available ? 'בחרו' : 'נעולה'}</button>
           </article>
         })}</div> : <div className="perk-empty"><span>✧</span><h3>עוד אין Perks זמינים לתפקיד הזה</h3><p>מלאי האורח נפרד ממלאי בעל המתחם. היכולות יוצגו כאן לאחר הגדרתן ומימושן.</p></div>}

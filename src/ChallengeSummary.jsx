@@ -20,6 +20,6 @@ export default function ChallengeSummary({ draft, house, onBack, onStart }) {
       <article><small>Guest Perks</small>{guestPerks.length ? <ul>{perkNames(guestPerks).map((name) => <li key={name}>{name}</li>)}</ul> : <p>לא נבחרו יכולות</p>}</article>
       <article><small>ציוד וכלים</small>{toolNames.length ? <ul>{toolNames.map((name) => <li key={name}>{name}</li>)}</ul> : <p>לא נבחר ציוד</p>}</article>
     </section>
-    <ActionFooter className="preparation-actions"><span>הביקור ייווצר רק לאחר האישור</span><button onClick={onStart}>Start Challenge <b>←</b></button></ActionFooter>
+    <ActionFooter className="preparation-actions"><span>הביקור ייווצר רק לאחר האישור</span><button onClick={onStart}>התחלת האתגר · Start Challenge <b>←</b></button></ActionFooter>
   </main></GameShell>
 }

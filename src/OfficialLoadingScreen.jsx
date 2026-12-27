@@ -39,7 +39,7 @@ export default function OfficialLoadingScreen({ onReady, appReady = false }) {
     </div>
     <div className="official-loading-progress">
       <span className="official-loading-spinner" aria-hidden="true" />
-      <span>Loading…</span>
+      <span>טוענים את האחוזה…</span>
     </div>
   </div>
 }
