@@ -7,7 +7,7 @@ import {adventureConfig} from './adventureConfig.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { advanceVisit, calculateVisitScore, clearActiveVisit, resolvePendingTrap, saveActiveVisit, saveVisitResult } from './visitEngine.js'
 import { activatePerk, canRevealHiddenTraps, loadPerkStore, PERK_CATALOG, savePerkStore } from './perks.js'
-import { TRAP_TYPES } from './traps.js'
+import { ALL_TRAPS } from './traps.js'
 import { audioManager, soundForVisitEvent } from './audioManager.js'
 import { EQUIPMENT_CATALOG, equipmentDetectsTrap, toolsForTrapEncounter } from './equipment.js'
 import { facingRotationDegrees } from './navigation.js'
@@ -67,7 +67,7 @@ function OriginalMap({ compound, visit, decor = [], material = '', guardian = nu
           {entrance && <span className="visit-entrance-label">כניסה</span>}
           {decoration && <span className="visit-decor" title={decoration.label} aria-hidden="true">{decoration.glyph}</span>}
           {visit.adventure && <SiteMarker sites={visit.adventure.sites} x={x} y={y} />}
-          {discovered && <span className={`visit-trap visit-trap-${trap.trapType} ${triggered ? 'visit-trap-triggered' : ''}`} title={TRAP_TYPES[trap.trapType]?.name}>{trapColors[trap.trapType]}</span>}
+          {discovered && <span className={`visit-trap visit-trap-${trap.trapType} ${triggered ? 'visit-trap-triggered' : ''}`} title={ALL_TRAPS[trap.trapType]?.name}>{trapColors[trap.trapType]??ALL_TRAPS[trap.trapType]?.glyph}</span>}
         </div>
       })}
       <div className="visit-guest-layer" aria-hidden="true">
@@ -105,6 +105,7 @@ function describeToolImpact(tool) {
   const impact = tool.impact ?? {}
   if (impact.kind === 'reduce-next-damage') return `הפחתת ${impact.amount} נקודות מהנזק בפגיעה הקרובה.`
   if (impact.kind === 'reduce-damage-per-turn') return `הפחתת ${impact.amount} נקודות נזק בכל תור חשיפה לאירוע הגז.`
+  if(impact.kind==='thaw') return 'קיצור העיכוב בקרח ב־'+impact.turns+' תורות'
   if (impact.kind === 'prevent-restart') return 'מניעת החזרה לכניסה; האורח עדיין ייעצר.'
   if (impact.kind === 'shorten-timed-lock') return `קיצור הנעילה ב־${impact.turns} תורות.`
   return 'הכלי יסייע בהתמודדות עם המלכודת לפי ההשפעה שלו.'
@@ -125,15 +126,15 @@ function TrapDecisionDialog({ trap, tools, actionKind, disabled, onResolve }) {
   if (!trap) return null
   const tool = tools[0] ?? null
   const isAutomatic = actionKind === 'auto-trap'
-  const trapGlyph = TRAP_TYPES[trap.trapType]?.glyph ?? '⚠'
+  const trapGlyph = ALL_TRAPS[trap.trapType]?.glyph ?? '⚠'
   return <div className="trap-decision-backdrop" role="presentation">
     <section className="trap-decision-dialog" role="dialog" aria-modal="true" aria-labelledby="trap-decision-title" aria-describedby="trap-decision-description">
       <div className="trap-decision-eyebrow">{isAutomatic ? 'המלכודת עומדת לפעול' : 'המלכודת ממתינה להפעלה'}</div>
-      <div className="trap-decision-title-row"><span className={`decision-trap-icon trap-kind-${trap.trapType}`} aria-hidden="true">{trapGlyph}</span><div><h2 id="trap-decision-title">{trap.name}</h2><span>{TRAP_TYPES[trap.trapType]?.name ?? 'מלכודת'}</span></div></div>
+      <div className="trap-decision-title-row"><span className={`decision-trap-icon trap-kind-${trap.trapType}`} aria-hidden="true">{trapGlyph}</span><div><h2 id="trap-decision-title">{trap.name}</h2><span>{ALL_TRAPS[trap.trapType]?.name ?? 'מלכודת'}</span></div></div>
       <div className="trap-decision-content"><p id="trap-decision-description" className="trap-decision-description">{trap.description || 'האורח נתקל במלכודת במתחם.'}</p>
-      {tool && <div className="decision-tool-card"><span className="decision-tool-icon" aria-hidden="true">{toolIcons[tool.id] ?? '🔧'}</span><div className="decision-tool-copy"><b>{EQUIPMENT_CATALOG[tool.id]?.name ?? tool.id}</b><span>{tool.usesRemaining} שימושים נותרו בביקור</span><small>{describeToolImpact(tool)}</small></div></div>}</div>
+      {tool && <div className="decision-tool-card"><span className="decision-tool-icon" aria-hidden="true">{toolIcons[tool.id] ?? EQUIPMENT_CATALOG[tool.id]?.icon ?? '🔧'}</span><div className="decision-tool-copy"><b>{EQUIPMENT_CATALOG[tool.id]?.name ?? tool.id}</b><span>{tool.usesRemaining} שימושים נותרו בביקור</span><small>{describeToolImpact(tool)}</small></div></div>}</div>
       <div className="trap-decision-actions">
-        {tool && <button data-sound="gameplay" className="decision-use-tool" autoFocus disabled={disabled} onClick={() => onResolve(true, tool.id)}><span>{toolIcons[tool.id] ?? '🔧'}</span>השתמש בכלי</button>}
+        {tool && <button data-sound="gameplay" className="decision-use-tool" autoFocus disabled={disabled} onClick={() => onResolve(true, tool.id)}><span>{toolIcons[tool.id] ?? EQUIPMENT_CATALOG[tool.id]?.icon ?? '🔧'}</span>השתמש בכלי</button>}
         <button data-sound="gameplay" className="decision-continue" autoFocus={!tool} disabled={disabled} onClick={() => onResolve(true)}>{tool ? 'המשך ללא כלי' : 'הפעל מלכודת'}</button>
         {!isAutomatic && <button className="decision-skip" disabled={disabled} onClick={() => onResolve(false)}>דלג על ההפעלה</button>}
       </div>
@@ -592,7 +593,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
             </section>}
         
         
-        {humanOwnerCanAct(visit) && <section className="visit-controls visit-host-perks" aria-label="הגנת בעל הבית בזמן אמת"><div className="visit-perk-panel-heading"><b>הצבת מלכודת בזמן אמת</b><span>{visit.runtimeTrapsPlaced ?? 0} הוצבו</span></div><select aria-label="בחירת משבצת למלכודת" value={selectedOwnerTile} onChange={(event) => setHostTrapTile(event.target.value)}>{ownerPlacementTiles.map((point) => <option key={`${point.x}:${point.y}`} value={`${point.x}:${point.y}`}>{String.fromCharCode(65 + point.x)}{point.y + 1}</option>)}</select><select aria-label="סוג המלכודת להצבה" value={hostTrapType} onChange={(event) => setHostTrapType(event.target.value)}>{Object.values(TRAP_TYPES).map((trap) => <option key={trap.id} value={trap.id}>{trap.name} · {trap.price}</option>)}</select><button disabled={terminal || Boolean(visit.pendingAction) || !selectedOwnerTile} onClick={placeOwnerTrap}>הציבו מלכודת</button><small>המלכודת תופיע במפה ותפעל בביקור הנוכחי. המחיר ומגבלת הבנייה הקיימים נאכפים.</small></section>}
+        {humanOwnerCanAct(visit) && <section className="visit-controls visit-host-perks" aria-label="הגנת בעל הבית בזמן אמת"><div className="visit-perk-panel-heading"><b>הצבת מלכודת בזמן אמת</b><span>{visit.runtimeTrapsPlaced ?? 0} הוצבו</span></div><select aria-label="בחירת משבצת למלכודת" value={selectedOwnerTile} onChange={(event) => setHostTrapTile(event.target.value)}>{ownerPlacementTiles.map((point) => <option key={`${point.x}:${point.y}`} value={`${point.x}:${point.y}`}>{String.fromCharCode(65 + point.x)}{point.y + 1}</option>)}</select><select aria-label="סוג המלכודת להצבה" value={hostTrapType} onChange={(event) => setHostTrapType(event.target.value)}>{Object.values(ALL_TRAPS).filter(type=>!type.special).map((trap) => <option key={trap.id} value={trap.id}>{trap.name} · {trap.price}</option>)}</select><button disabled={terminal || Boolean(visit.pendingAction) || !selectedOwnerTile} onClick={placeOwnerTrap}>הציבו מלכודת</button><small>המלכודת תופיע במפה ותפעל בביקור הנוכחי. המחיר ומגבלת הבנייה הקיימים נאכפים.</small></section>}
         {detectedTraps.length > 0 && <details className="visit-details"><summary>סכנות שזוהו ({detectedTraps.length})</summary><div className="equipment-detections">{detectedTraps.map((trap) => <span key={trap.id}>{EQUIPMENT_CATALOG[Object.values(visit.equipment?.tools ?? {}).find((tool) => EQUIPMENT_CATALOG[tool.id]?.compatibleTrapTypes.includes(trap.trapType))?.id]?.name}: {detectionDescription(trap)}</span>)}</div></details>}<details className="visit-details"><summary>יומן ותוצאות</summary>
           <section className="visit-summary"><span className="visit-kicker">תוצאות בזמן אמת</span><div><span>זמן משחק</span><b>{gameplayTime}</b></div><div><span>צעדים</span><b>{guest.stepsTaken}</b></div><div><span>מלכודות שהופעלו</span><b>{trapsFound}</b></div><div><span>נזק מצטבר</span><b>{guest.damageTaken}</b></div><div><span>חיפושי מסלול מחדש</span><b>{visit.reroutes}</b></div></section>
           <section className="visit-log"><span className="visit-kicker">יומן ביקור מלא</span>{visit.events.length ? <ol>{[...visit.events].reverse().map((entry, index) => <li key={`${visit.id}-${visit.events.length - 1 - index}-${entry.turn}-${entry.type}`}><i />{entry.message}</li>)}</ol> : <p>הביקור התחיל. האורח ממתין לפקודה.</p>}</section>

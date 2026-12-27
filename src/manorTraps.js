@@ -1,3 +1,4 @@
+import {specials} from './specialTraps.js'
 import { equipmentDetectsTrap } from './equipment.js'
 import { glow, project, sprite } from './manor.js'
 
@@ -10,7 +11,7 @@ export function trapVisual(trap,visit,age){
   const activeGas=trap.trapType==='gas' && state?.triggered && state.gasTurnsRemaining>0
   const burst=state?.triggered ? Math.max(0,1-age/flashMs) : 0
   if(trap.visibility==='hidden' && !detected && !activeGas && !burst) return null
-  return {state,area:detected || activeGas,burst,color:colors[trap.trapType]}
+  return {state,area:detected || activeGas,burst,color:colors[trap.trapType]??specials[trap.trapType]?.color}
 }
 
 const shapes=new Map()
@@ -39,7 +40,22 @@ export function paintTrap(c,img,trap,visual,t,quality){
   const plate=path('M-55 0L0 -27 55 0 0 27Z')
   c.fill(plate)
   c.stroke(plate)
-  if(type==='door'){
+  if(specials[type]){
+    c.save()
+    c.fillStyle=color
+    c.font='bold 40px serif'
+    c.textAlign='center'
+    c.shadowColor=color
+    c.shadowBlur=6
+    c.fillText(specials[type].glyph,0,10-25*lift)
+    for(let i=-2;i<=2;i++){
+      c.beginPath()
+      c.moveTo(i*14,8)
+      c.lineTo(type==='laser'?-i*14:i*17,-8-lift*(type==='fire'?55+15*Math.sin(t+i):42))
+      c.stroke()
+    }
+    c.restore()
+  }else if(type==='door'){
     sprite(c,img,'door',0,12,70+lift*32)
     // Twin sliding bolts meet at the latch as the door locks.
     if(burst || state?.lockedTurnsRemaining || state?.requiresKey){

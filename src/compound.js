@@ -1,4 +1,4 @@
-import { createTrapData, DEFAULT_TRAP_TYPE, normalizeTrapData, TRAP_TYPES } from './traps.js'
+import { createTrapData, DEFAULT_TRAP_TYPE, normalizeTrapData, ALL_TRAPS } from './traps.js'
 
 export const MAP_COLS = 20
 export const MAP_ROWS = 12
@@ -111,7 +111,7 @@ export function isValidLayout(items, map = null) {
     if (![item.x, item.y, item.w, item.h].every(Number.isInteger) || item.x < 0 || item.y < 0) return false
     if (item.type === 'trap' && (item.w !== 1 || item.h !== 1)) return false
     if (item.type === 'trap' && item.visibility !== undefined && !['visible', 'hidden'].includes(item.visibility)) return false
-    if (item.type === 'trap' && item.trapType !== undefined && !TRAP_TYPES[item.trapType]) return false
+    if (item.type === 'trap' && item.trapType !== undefined && !ALL_TRAPS[item.trapType]) return false
     if (item.type === 'trap' && item.price !== undefined && (!Number.isFinite(item.price) || item.price < 0)) return false
     return item.w > 0 && item.h > 0 && item.x + item.w <= width && item.y + item.h <= height
   })) return false
@@ -328,7 +328,7 @@ export function placeTrap(items, x, y, id, trapType = DEFAULT_TRAP_TYPE, map = n
   const entrancePoint = map?.entrances?.[0] ?? { x: Math.floor((MAP_COLS - 1) / 2), y: height - 1 }
   const entrance = x === entrancePoint.x && y === entrancePoint.y
   if (entrance || items.some((item) => overlaps(item, x, y, 1, 1))) return { error: 'blocked' }
-  if (!TRAP_TYPES[trapType]) return { error: 'invalid-type' }
+  if (!ALL_TRAPS[trapType]) return { error: 'invalid-type' }
   const item = { id, type: 'trap', x, y, w: 1, h: 1, ...createTrapData(trapType), visibility: 'visible' }
   const nextItems = [...items, item]
   return canReachEntrance(nextItems, map) ? { items: nextItems, item } : { error: 'route' }
@@ -359,7 +359,7 @@ export function toggleTrapVisibility(items, id) {
 }
 
 export function changeTrapType(items, id, trapType) {
-  if (!TRAP_TYPES[trapType]) return items
+  if (!ALL_TRAPS[trapType]) return items
   const defaults = createTrapData(trapType)
   return items.map((item) => {
     if (item.id !== id || item.type !== 'trap') return item

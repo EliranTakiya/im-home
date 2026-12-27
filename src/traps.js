@@ -1,3 +1,4 @@
+import {specials} from './specialTraps.js'
 const TURN_OPTIONS = [1, 2, 3, 4, 5].map((turns) => ({ value: turns, label: `${turns} ${turns === 1 ? 'תור' : 'תורות'}` }))
 
 export const TRAP_TYPES = {
@@ -41,9 +42,12 @@ export const TRAP_TYPES = {
 
 export const DEFAULT_TRAP_TYPE = 'electric'
 export const TRAP_TYPE_LIST = Object.values(TRAP_TYPES)
+export const ALL_TRAPS={...TRAP_TYPES,...specials}
+export const EDITOR_TRAPS = [...TRAP_TYPE_LIST,...Object.values(specials)]
 
 export function calculateTrapPrice(trap) {
-  const definition = TRAP_TYPES[trap.trapType] ?? TRAP_TYPES[DEFAULT_TRAP_TYPE]
+  const definition = ALL_TRAPS[trap.trapType] ?? ALL_TRAPS[DEFAULT_TRAP_TYPE]
+  if(definition.special) return definition.price+25*([1,2,3].includes(trap.effect?.strength)?trap.effect.strength-1:0)
   const effect = trap.effect ?? definition.defaultEffect
   if (trap.trapType === 'electric') return definition.price + Math.max(0, (effect.strength ?? 1) - 1) * 25 + Math.max(0, (effect.durationTurns ?? 1) - 1) * 15
   if (trap.trapType === 'floor') return definition.price
@@ -53,7 +57,7 @@ export function calculateTrapPrice(trap) {
 }
 
 export function createTrapData(trapType = DEFAULT_TRAP_TYPE) {
-  const definition = TRAP_TYPES[trapType] ?? TRAP_TYPES[DEFAULT_TRAP_TYPE]
+  const definition = ALL_TRAPS[trapType] ?? ALL_TRAPS[DEFAULT_TRAP_TYPE]
   const trap = {
     trapType: definition.id,
     name: definition.name,
@@ -65,15 +69,16 @@ export function createTrapData(trapType = DEFAULT_TRAP_TYPE) {
 }
 
 export function normalizeTrapData(trap) {
-  const type = TRAP_TYPES[trap.trapType] ? trap.trapType : DEFAULT_TRAP_TYPE
+  const type = ALL_TRAPS[trap.trapType] ? trap.trapType : DEFAULT_TRAP_TYPE
   const defaults = createTrapData(type)
-  const definition = TRAP_TYPES[type]
+  const definition = ALL_TRAPS[type]
   const activationEvent = definition.activationOptions.some((option) => option.value === trap.activation?.event)
     ? trap.activation.event
     : defaults.activation.event
   let effect = { ...defaults.effect }
 
-  if (type === 'electric') {
+  if(definition.special) effect.strength=[1,2,3].includes(trap.effect?.strength)?trap.effect.strength:1
+  else if (type === 'electric') {
     const strengths = definition.strengthOptions.map((option) => option.value)
     const durations = definition.durationOptions.map((option) => option.value)
     effect = {

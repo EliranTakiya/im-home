@@ -1,3 +1,4 @@
+import {defenses} from './specialTraps.js'
 export const EQUIPMENT_STORAGE_KEY = 'im-home-guest-equipment-v1'
 export const EQUIPMENT_VERSION = 1
 export const DEFAULT_BACKPACK_CAPACITY = 6
@@ -37,6 +38,7 @@ export const EQUIPMENT_CATALOG = {
     impact: { kind: 'shorten-timed-lock', turns: 1 },
     detection: { minUpgradeLevel: 0, radius: 1 },
   },
+  ...defenses,
 }
 
 export function createEquipmentStore() {

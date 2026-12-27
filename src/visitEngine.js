@@ -1,5 +1,6 @@
+import {specialImpact} from './specialTraps.js'
 import {startAdventure, trackAdventure, absorbTrap, protect} from './adventure.js'
-import { TRAP_TYPES } from './traps.js'
+import { ALL_TRAPS } from './traps.js'
 import { createVisitPerkState, HOST_PERK_CONFIG } from './perks.js'
 import { EQUIPMENT_CATALOG, toolsForTrapEncounter, consumeToolUse } from './equipment.js'
 import { calculateStepBudget, closedPassage, findShortestPath, isWalkableTile, minimumVisitSteps, stepTarget } from './navigation.js'
@@ -111,7 +112,7 @@ function applyDamage(visit, damage, source, trap) {
   return actualDamage
 }
 
-const MAX_TRAP_DAMAGE = Math.max(...TRAP_TYPES.electric.strengthOptions.map((option) => option.value)) * 10
+const MAX_TRAP_DAMAGE = Math.max(...ALL_TRAPS.electric.strengthOptions.map((option) => option.value)) * 10
 
 function reinforcedValue(visit, trap, baseValue, { damage = false } = {}) {
   const multiplier = visit.trapStates[trap.id]?.reinforcementMultiplier
@@ -154,8 +155,16 @@ function applyTrap(compound, visit, trap, { manual = false, damageReduction = 0,
   const state = visit.trapStates[trap.id]
   if (!state || state.triggered) return
   state.triggered = true
-  const effect = trap.effect ?? TRAP_TYPES[trap.trapType]?.defaultEffect ?? {}
-  if (trap.trapType === 'electric') {
+  const effect = trap.effect ?? ALL_TRAPS[trap.trapType]?.defaultEffect ?? {}
+  if (ALL_TRAPS[trap.trapType]?.special) {
+    const {damage,delay}=specialImpact(trap.trapType,effect.strength,visit.guest)
+    if(delay){
+      const turns=Math.max(0,delay-damageReduction)
+      visit.guest.stunTurnsRemaining=Math.max(visit.guest.stunTurnsRemaining,turns)
+      event(visit,'ice','עיכוב בקרח למשך '+turns+' תורות',trap.id)
+    } else applyDamage(visit,damage-damageReduction,trap.trapType,trap)
+    if(damageReduction) protect(visit,'equipment',trap.name+' · הציוד חסך '+Math.min(delay??damage,damageReduction)+(delay?' תורות':' נזק')+' · נוצל שימוש')
+  } else if (trap.trapType === 'electric') {
     const baseDamage = (Number(effect.strength) || 1) * 10
     const raw = reinforcedValue(visit, trap, baseDamage, { damage: true })
     const damage = Math.max(0, raw - damageReduction)
@@ -298,7 +307,7 @@ function advanceVisitState(compound, currentVisit, command = 'auto') {
   if (!explicit) guest.facing = delta.x === 1 ? 'east' : delta.x === -1 ? 'west' : delta.y === 1 ? 'south' : 'north'
   let trap = trapAt(compound, next)
   if (trap && !visit.trapStates[trap.id]?.triggered && !visit.trapStates[trap.id]?.ignored) {
-    const activation = trap.activation?.event ?? TRAP_TYPES[trap.trapType]?.defaultActivation
+    const activation = trap.activation?.event ?? ALL_TRAPS[trap.trapType]?.defaultActivation
     const inGas = trap.trapType === 'gas' && gasTrapsAt(compound, next, visit).some((candidate) => candidate.id === trap.id)
     if (activation === 'manual') { visit.pendingAction = { trapId: trap.id, position: next, kind: 'trap', activeGasTrapIds: [...activeGasTimers] }; guest.status = 'ממתין להפעלה'; return visit }
     if (activation === 'step' || activation === 'area-entry' && inGas || activation === 'passage-attempt') {
@@ -368,6 +377,7 @@ function resolvePendingTrapState(compound, currentVisit, activate = true, toolId
     const usage = consumeToolUse(visit.equipment, toolId, trap.trapType, `${visit.id}:${trap.id}`)
     if (!usage.ok) return currentVisit
     damageReduction = usage.tool.impact.kind === 'reduce-next-damage' || usage.tool.impact.kind === 'reduce-damage-per-turn' ? usage.tool.impact.amount : 0
+    if(usage.tool.impact.kind==="thaw") damageReduction=usage.tool.impact.turns
     floorRecovery = usage.tool.impact.kind === 'prevent-restart'
     doorReduction = usage.tool.impact.kind === 'shorten-timed-lock' ? usage.tool.impact.turns : 0
     event(visit, 'equipment', `${EQUIPMENT_CATALOG[usage.tool.id].name} הופעלו מול ${trap.name}.`, trap.id, { toolId: usage.tool.id, amount: damageReduction, impact: usage.tool.impact })

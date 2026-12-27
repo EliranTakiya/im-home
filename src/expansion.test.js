@@ -35,3 +35,22 @@ test('hidden room, shortcut, seeded event and personal relic cannot pay twice',(
   assert.equal(archiveRelics(end,store).length,1)
   assert.equal(archiveRelics(end,store).length,1)
 })
+
+import {normalizeTrapData} from './traps.js'
+import {createVisitEquipment} from './equipment.js'
+import {resolvePendingTrap} from './visitEngine.js'
+for(const type of ['fire','ice','laser']) test(type+' limited encounter and equipment mitigation',()=>{
+  const c=createChallengeCompound('beginner-house')
+  const trap=normalizeTrapData({type:'trap',id:'new',x:9,y:10,trapType:type,effect:{strength:2}})
+  assert.equal(normalizeTrapData({...trap,effect:{strength:999}}).effect.strength,1)
+  c.items.push(trap)
+  const bare=advanceVisit(c,createVisit(c),'forward')
+  const id=type+'-guard'
+  const equipment=createVisitEquipment({},[id])
+  const pending=advanceVisit(c,createVisit(c,{equipment}),'forward')
+  assert.equal(pending.pendingAction?.trapId,'new')
+  const defended=resolvePendingTrap(c,JSON.parse(JSON.stringify(pending)),true,id)
+  assert.ok(defended.trapStates.new.triggered)
+  assert.equal(defended.equipment.tools[id].usesRemaining,0)
+  assert.ok(type==='ice'?defended.guest.stunTurnsRemaining<bare.guest.stunTurnsRemaining:defended.guest.health>bare.guest.health)
+})
