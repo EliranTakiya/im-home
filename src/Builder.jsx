@@ -1,5 +1,5 @@
 import ExpeditionEditor from './ExpeditionEditor.jsx'
-import {validSites} from './expedition.js'
+import {validSites,safeExpedition} from './expedition.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ROOM_COST, calculateBuildBudget, changeTrapType, createCompoundData, entranceSide, loadCompound, loadSavedItems, moveItem, placePassageTile, placeRoom, placeTrap, removeItem, removePassageTile, saveCompound as saveCompoundData, spentBudget, updateTrapSettings } from './compound.js'
 import { calculateTrapPrice, createTrapData, DEFAULT_TRAP_TYPE, ALL_TRAPS, EDITOR_TRAPS } from './traps.js'
@@ -360,6 +360,7 @@ export default function Builder({ onHome }) {
     if(!validSites(compound,mapTemplate.adventureSites??[])){setNotice('בדקו את תחנות המסע לפני השמירה');return}
     if (!validVisitDestination) { setNotice('בחרו ושמרו יעד ביקור נגיש לפני שמירת המתחם.'); return }
     if (!routeAnalysis.reachable) { setNotice('אי אפשר לשמור מתחם ללא מסלול חוקי ליעד.'); return }
+    if(!safeExpedition(compound)){setNotice('נדרש מעקף נגיש ללא מלכודות אל התחנות ואל היעד בתקציב הצעדים.');return}
     try { saveCompoundData({...compound,appearance:design}); setSavedMessage(true); setNotice('המתחם נשמר בדפדפן הזה.') }
     catch { setNotice('שמירה נכשלה. בדקו שהדפדפן מאפשר אחסון מקומי.') }
     window.setTimeout(() => setSavedMessage(false), 2200)

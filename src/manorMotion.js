@@ -1,3 +1,4 @@
+import {observeSites,drawSite,actorAura} from './worldEffects.js'
 import {protectionSince,paintProtection} from './adventureEffects.js'
 import {siteGlyph} from './adventureConfig.js'
 import { createCamera } from './manorCamera.js'
@@ -42,6 +43,7 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
   let last=0,request,finish=Infinity
   const guardian=guardianTimeline(visit)
   const paintGuardian=createGuardianPainter(img)
+  const changes=new Map()
   const activations=new Map()
   let flash, flashAt=0
   let ratio=1
@@ -78,6 +80,7 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
           activations.set(id,t)
         }
       }
+      observeSites(visit.adventure,next.visit.adventure,changes,t)
       const hit=protectionSince(next.visit,visit.adventure?.journal.length??0)
       if(hit){flash=hit;flashAt=t}
       visit=next.visit
@@ -155,6 +158,7 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
         c.lineTo(27,-14)
         c.stroke()
       } else c.translate(x+31,y-14)
+      drawSite(c,site,t-(changes.get(site.id)??-Infinity),t,quality)
       c.fillStyle='#181423'
       c.strokeStyle=site.status==='done'?'#75e3bd':'#ffdc8a'
       c.lineWidth=2
@@ -175,6 +179,7 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
     const spirit=guardian(visit,t)
     if(visible(gx+56,gy,210)){
       if(spirit.visible) contactLight(c,scene.lights,gx+56,gy)
+      if(spirit.visible && quality===1)actorAura(c,gx+56,gy,t,spirit.fade*(.4+.4*Math.sin(t/630)),'#cc8cff')
       paintGuardian(c,gx+56,gy,t,spirit,end,!won)
     }
     const pose=animateGuest(visit,t)
@@ -186,6 +191,7 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
       glow(c,pos[0],pos[1]-48,107,pose.hit?'#ff34169a':'#ffd87a99')
       c.restore()
     }
+    if(quality===1)actorAura(c,...pos,t,Math.max(pose.salute,pose.hit,pose.stride*.18,pose.kneel*.32),pose.hit||pose.kneel?'#ff6a49':'#ffda94')
     paintGuest(c,pos,pose,resultRef?.current)
     paintProtection(c,pos,flash,t-flashAt)
   }

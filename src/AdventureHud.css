@@ -62,3 +62,9 @@
   65%{opacity:.85;transform:scale(1)}
   100%{opacity:0;transform:scale(1.28)}
 }
+
+@media(prefers-reduced-motion:no-preference){
+  .adventure-marker[data-state=done]{animation:reward-spark .65s ease-out}
+  .adventure-marker[data-state=playing]{animation:reward-spark 1.4s infinite alternate}
+}
+@keyframes reward-spark{40%{filter:brightness(1.8) drop-shadow(0 0 4px #ffdc87)}}

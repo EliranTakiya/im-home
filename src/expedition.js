@@ -1,4 +1,5 @@
-import {isWalkableTile} from './navigation.js'
+import {specials} from './specialTraps.js'
+import {isWalkableTile,findShortestPath,calculateStepBudget} from './navigation.js'
 import {adventureConfig} from './adventureConfig.js'
 import {validatePlan} from './adventurePlan.js'
 
@@ -42,4 +43,18 @@ export function validSites(c,sites){
 }
 export function eventGift(id){
   return Array.from(id).reduce((n,c)=>(31*n+c.codePointAt(0))>>>0,7)%3+2
+}
+
+// Validate new layouts without changing legacy movement or calibrated budgets.
+export function safeExpedition(c){
+  const {map,items}=c
+  const sites=map.adventureSites??[]
+  const traps=items.filter(i=>i.type==='trap')
+  if(!sites.length && !traps.some(t=>specials[t.trapType]))return true
+  if(!map.destination)return false
+  const safe={...c,map:{...map,walls:[...(map.walls??[]),...traps]}}
+  const path=point=>findShortestPath(safe,map.entrances[0],point,{adventure:{sites}})
+  const route=path(map.destination)
+  return route.length>0 && 2*(route.length-1)<=calculateStepBudget(c,map.destination)
+    && sites.every(site=>path(site).length && (!site.exit||path(site.exit).length))
 }

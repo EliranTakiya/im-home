@@ -191,8 +191,8 @@ export function buildManor(compound,img,theme) {
         c.restore()
       }
     }
-    if(tile.x===1 && tile.y===2) sprite(c,img,'coffer',-34,-3,47)
-    if(tile.x===9 && tile.y===8) sprite(c,img,'hearth',-38,-10,83)
+    if(m.id==='old-manor' && tile.x===1 && tile.y===2 && (tile.north||tile.west)) sprite(c,img,'coffer',-34,-3,47)
+    if(m.id==='old-manor' && tile.x===9 && tile.y===8 && (tile.north||tile.west)) sprite(c,img,'hearth',-38,-10,83)
     if(compound.map.entrances.some(p=>p.x===tile.x&&p.y===tile.y)){
       glow(c,0,0,115,'#9656ffaf')
       c.strokeStyle='#efd1ff'

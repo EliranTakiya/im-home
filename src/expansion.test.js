@@ -114,3 +114,68 @@ test('audio cues distinguish successful healing, doors and surface steps',()=>{
   assert.notEqual(stepCue('timber'),stepCue('ice'))
   for(const kind of ['fire','ice','laser','gas','door','electric','floor']) assert.ok(cues[kind])
 })
+
+import {safeExpedition} from './expedition.js'
+import {walkableNeighbors,VISIT_STEP_MULTIPLIER} from './navigation.js'
+import {loadActiveVisit,saveActiveVisit} from './visitEngine.js'
+
+function distances(c,visit){
+  const key=p=>p.x+':'+p.y
+  const queue=[c.map.entrances[0]]
+  const result=new Map([[key(queue[0]),0]])
+  for(const p of queue){
+    for(const n of walkableNeighbors(c,p,visit)){
+      if(result.has(key(n)))continue
+      result.set(key(n),result.get(key(p))+1)
+      queue.push(n)
+    }
+  }
+  return result
+}
+test('all new non-trap destinations allow a round trip within budget with every door closed',()=>{
+  for(const h of newHouses){
+    const c=createChallengeCompound(h.id)
+    const open=distances(c)
+    c.map.walls=[...c.items]
+    const bypass=distances(c,{adventure:{sites:c.map.adventureSites}})
+    for(const [k,n] of open){
+      if(c.items.some(t=>t.x+':'+t.y===k))continue
+      assert.ok(2*bypass.get(k)<=Math.ceil(2*n*VISIT_STEP_MULTIPLIER),h.id+' '+k)
+    }
+  }
+})
+
+test('a special trap on the only entrance cannot be saved as a fair route',()=>{
+  const c=createChallengeCompound('ice')
+  c.map.destination={x:9,y:1}
+  assert.ok(safeExpedition(c))
+  for(let x=8;x<=11;x++)c.items.push({type:'trap',trapType:'ice',x,y:10})
+  assert.equal(safeExpedition(c),false)
+})
+
+test('player-house resume keeps the new styles, sites, equipment and owner boundaries',()=>{
+  const c=createChallengeCompound('ice')
+  c.appearance=appearance({style:'ice'})
+  const v=createVisit(c,{visitType:'player-house',equipment:createVisitEquipment({},['ice-guard'])})
+  let data
+  const storage={setItem:(_,s)=>{data=s},getItem:()=>data}
+  assert.ok(saveActiveVisit(c,v,storage))
+  const {compound,session}=loadActiveVisit(storage)
+  assert.deepEqual(session.adventure,v.adventure)
+  assert.deepEqual(session.equipment,v.equipment)
+  assert.deepEqual(compound.appearance,c.appearance)
+  assert.equal(session.ownerMode,'absent')
+  assert.equal(session.guardian,undefined)
+})
+
+import {observeSites} from './worldEffects.js'
+test('site animations follow a real state change and are not replayed on mount',()=>{
+  const a={sites:[{id:'door',status:'ready'}]}
+  const b={sites:[{id:'door',status:'done'}]}
+  const seen=new Map()
+  observeSites(null,a,seen,1)
+  assert.equal(seen.size,0)
+  observeSites(a,b,seen,2)
+  observeSites(b,b,seen,3)
+  assert.equal(seen.get('door'),2)
+})
