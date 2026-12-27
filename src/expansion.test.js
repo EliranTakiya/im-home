@@ -70,3 +70,18 @@ for(const house of newHouses) test(house.id+' has accessible sites and a safe ro
     assert.ok(!path.some(p=>house.traps.some(t=>t.x===p.x&&t.y===p.y)))
   }
 })
+
+import {loadCompound,saveCompound} from './compound.js'
+import {appearance,styles} from './appearance.js'
+test('personal style is independent of layout and survives normal storage',()=>{
+  let data
+  const store={getItem:()=>data,setItem:(key,value)=>{data=value}}
+  const base=loadCompound(store)
+  for(const style of Object.keys(styles)){
+    saveCompound({...base,appearance:appearance({style,wall:'invalid'})},store)
+    const saved=loadCompound(store)
+    assert.equal(saved.appearance.style,style)
+    assert.deepEqual(saved.map,base.map)
+    assert.deepEqual(saved.items,base.items)
+  }
+})

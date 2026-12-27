@@ -480,7 +480,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
     setPerkNotice(`${placement.trap.name} הוצבה בעלות ${placement.trap.price}.`)
   }
 
-  const theme = challengeHouse?.theme
+  const theme = challengeHouse?.theme??activeCompound.appearance
   const themeStyle = theme ? { '--visit-theme-wall': theme.wall, '--visit-theme-room': theme.room, '--visit-theme-corridor': theme.corridor, '--visit-theme-floor': theme.floor, '--visit-theme-frame': theme.frame, '--visit-theme-lamp': theme.lamp, '--visit-theme-accent': theme.accent } : undefined
 
   return <main className="visit-shell" data-pad-side={iso ? padSide : undefined} data-challenge={Boolean(challengeHouse)} dir="rtl" data-world={theme?.id??"classic"} style={themeStyle}>
@@ -524,7 +524,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
           {!iso && legend}
           {iso && <ManorPad visit={visit} feedback={compassFeedback} disabled={!isActive || terminal || Boolean(visit.pendingAction)}
             onMove={direction => performMove(direction, moveOnFloor)} />}
-        </div>} map={<VisitMap theme={theme} iso={iso} resultRef={guestResultRef} compound={activeCompound} visit={visit} decor={challengeHouse?.decor ?? []} material={challengeHouse?.theme?.grain} guardian={challengeHouse && visit.ownerMode === 'ai' ? visit.guardian : null} ownerView={!challengeHouse && visit.ownerMode === 'human'} />} endRail={<div className="visit-control-rail">
+        </div>} map={<VisitMap theme={theme} iso={iso} resultRef={guestResultRef} compound={activeCompound} visit={visit} decor={challengeHouse?.decor ?? []} material={theme?.grain} guardian={challengeHouse && visit.ownerMode === 'ai' ? visit.guardian : null} ownerView={!challengeHouse && visit.ownerMode === 'human'} />} endRail={<div className="visit-control-rail">
           {challengeHouse ? <section className="guardian-status-panel" aria-label="שומר הבית של אתגר המחשב">
             <div><span className="guardian-status-icon" aria-hidden="true">◆</span><div><b>בעל הבית: מחשב</b><small>{({ waiting: 'ממתין להזדמנות', present: 'נמצא במתחם', absent: 'לא יופיע בביקור הזה', retreated: 'נסוג מהמתחם' })[visit.guardian?.phase] ?? 'פעיל'}</small></div></div>
             <span className="guardian-locked-difficulty" aria-label="רמת קושי נעולה">{GUARDIAN_DIFFICULTIES[visit.guardian?.difficulty ?? 'normal']?.label ?? 'רגיל'} · קושי נעול</span>

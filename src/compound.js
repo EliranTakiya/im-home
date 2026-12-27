@@ -1,3 +1,4 @@
+import {appearance} from './appearance.js'
 import { createTrapData, DEFAULT_TRAP_TYPE, normalizeTrapData, ALL_TRAPS } from './traps.js'
 
 export const MAP_COLS = 20
@@ -141,6 +142,7 @@ function normalizeCompound(compound) {
   const passages = compound.map.passages.some((passage) => passage.id === 'upper-gallery') || compound.map.passages.some((passage) => passage.y === crossPassage.y - 1 && passage.x === 0 && passage.width === width && passage.height === 1)
     ? compound.map.passages : [...compound.map.passages, { id: 'upper-gallery', x: 0, y: crossPassage.y - 1, width, height: 1 }]
   const normalized = {
+    ...(compound.appearance?{appearance:appearance(compound.appearance)}:{}),
     version: COMPOUND_DATA_VERSION,
     map: { ...compound.map, ...(compound.map.destination ? { destination: { ...compound.map.destination } } : {}), walls: (compound.map.walls ?? []).map((wall) => ({ ...wall })), rooms: compound.map.rooms.map((room) => ({ ...room })), passages: passages.map((passage) => ({ ...passage })), entrances: compound.map.entrances.map((point) => ({ ...point, side: entranceSide(point, compound.map.width, compound.map.height) })), exits: compound.map.exits.map((point) => ({ ...point, side: entranceSide(point, compound.map.width, compound.map.height) })) },
     items: compound.items.map((item) => item?.type === 'trap' ? normalizeTrapData(item) : item),

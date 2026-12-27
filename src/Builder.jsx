@@ -189,6 +189,7 @@ export default function Builder({ onHome }) {
   const mapViewportRef = useRef(null)
   const [mapViewport, setMapViewport] = useState({ width: 0, height: 0, landscape: false })
   const [items, setItems] = useState(() => loadSavedItems())
+  const [design,setDesign]=useState(()=>loadCompound().appearance)
   const [mapTemplate, setMapTemplate] = useState(() => loadCompound().map)
   const [passages, setPassages] = useState(() => mapTemplate.passages)
   const [tool, setTool] = useState(null)
@@ -359,7 +360,7 @@ export default function Builder({ onHome }) {
     if(!validSites(compound,mapTemplate.adventureSites??[])){setNotice('בדקו את תחנות המסע לפני השמירה');return}
     if (!validVisitDestination) { setNotice('בחרו ושמרו יעד ביקור נגיש לפני שמירת המתחם.'); return }
     if (!routeAnalysis.reachable) { setNotice('אי אפשר לשמור מתחם ללא מסלול חוקי ליעד.'); return }
-    try { saveCompoundData(compound); setSavedMessage(true); setNotice('המתחם נשמר בדפדפן הזה.') }
+    try { saveCompoundData({...compound,appearance:design}); setSavedMessage(true); setNotice('המתחם נשמר בדפדפן הזה.') }
     catch { setNotice('שמירה נכשלה. בדקו שהדפדפן מאפשר אחסון מקומי.') }
     window.setTimeout(() => setSavedMessage(false), 2200)
   }
@@ -369,7 +370,7 @@ export default function Builder({ onHome }) {
     setMoveId(null)
   }
 
-  const toolbar = <BuilderToolbar design={<ExpeditionEditor compound={compound} update={patch=>setMapTemplate(m=>({...m,...patch}))}/>} tool={tool} setTool={setTool} moveId={moveId} setMoveId={setMoveId} selectedItem={selectedItem} selectedTrapType={selectedTrapType} onAddTrap={() => setEditor({ type: 'trap', visibility: 'visible', ...createTrapData(selectedTrapType) })} onRemove={removeSelected} onSave={saveCompound} savedMessage={savedMessage} saveDisabled={!routeAnalysis.reachable || !validVisitDestination} open={toolbarOpen} onClose={() => setToolbarOpen(false)} floating={Boolean(selectedItem)} />
+  const toolbar = <BuilderToolbar design={<ExpeditionEditor apply={setDesign} compound={{...compound,appearance:design}} update={patch=>setMapTemplate(m=>({...m,...patch}))}/>} tool={tool} setTool={setTool} moveId={moveId} setMoveId={setMoveId} selectedItem={selectedItem} selectedTrapType={selectedTrapType} onAddTrap={() => setEditor({ type: 'trap', visibility: 'visible', ...createTrapData(selectedTrapType) })} onRemove={removeSelected} onSave={saveCompound} savedMessage={savedMessage} saveDisabled={!routeAnalysis.reachable || !validVisitDestination} open={toolbarOpen} onClose={() => setToolbarOpen(false)} floating={Boolean(selectedItem)} />
   const utilityRail = <div className="builder-utility-rail"><MapLegend /><button type="button" className="map-analysis-toggle" aria-expanded={analysisOpen} onClick={() => setAnalysisOpen((current) => !current)}>{analysisOpen ? 'סגירת ניתוח מסלולים' : 'ניתוח מסלולים'}</button>{analysisOpen && <RouteAnalysis analysis={routeAnalysis} onClose={() => setAnalysisOpen(false)} />}</div>
   const inspector = selectedItem && <FloatingInspector
     title={selectedItem.label}

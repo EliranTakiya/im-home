@@ -1,9 +1,10 @@
+import DesignStudio from './DesignStudio.jsx'
 import {useRef,useState} from 'react'
 import {isWalkableTile} from './navigation.js'
 import {templates,siteFor,validSites} from './expedition.js'
 import './ExpeditionEditor.css'
 
-export default function ExpeditionEditor({compound,update}){
+export default function ExpeditionEditor({compound,update,apply}){
   const dialog=useRef(null)
   const [kind,setKind]=useState('checkpoint')
   const [seconds,setSeconds]=useState(35)
@@ -23,6 +24,7 @@ export default function ExpeditionEditor({compound,update}){
     <dialog className="exp-editor" ref={dialog}>
       <button onClick={()=>dialog.current.close()}>חזרה לעורך</button>
       <h3>תחנות מסע · {sites.length}/24</h3>
+      <details><summary>סטודיו לעיצוב הבית</summary><DesignStudio compound={compound} apply={apply}/></details>
       <select aria-label="סוג תחנה" value={kind} onChange={e=>{setKind(e.target.value);setExit(null)}}>
         {Object.entries(templates).map(([id,t])=><option key={id} value={id}>{t.name}</option>)}
       </select>

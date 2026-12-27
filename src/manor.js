@@ -149,7 +149,8 @@ export function buildManor(compound,img,theme) {
     c.fillRect(0,0,64,64)
     c.strokeStyle='#ffc88747'
     c.strokeRect(2,2,60,60)
-    inlay(c,m,n)
+    const tint=theme?.rooms?.[compound.map.rooms[tile.room]?.id]
+    inlay(c,tint?{...m,floor:tint}:m,n)
     if(tile.room===3 || tile.room===5){
       c.strokeStyle='#deb26699'
       c.strokeRect(6,6,52,52)

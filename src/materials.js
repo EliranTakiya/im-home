@@ -4,7 +4,7 @@ const motifs={
 }
 export function materialFor(theme={}){
   const id=theme.id??'old-manor'
-  return {id,glyph:motifs[id]??'◇',accent:theme.accent??'#eeb674',wall:theme.wall??'#402841',
+  return {door:theme.door,masonry:theme.masonry,id,glyph:motifs[id]??'◇',accent:theme.accent??'#eeb674',wall:theme.wall??'#402841',
     floor:theme.floor??'#58392c',grain:theme.grain??'timber',prop:theme.prop,lights:theme.lights??true}
 }
 export function inlay(c,m,n){
@@ -43,7 +43,11 @@ export function windowPane(c,m,i){
   c.lineWidth=1.5
   c.strokeRect(3,-90,58,80)
   if(i%3===0)return
-  const gate=new Path2D(['prison','lab'].includes(m.id)?'M12 -17V-80H52V-17Z':'M12 -17V-53Q12 -72 32 -87Q52 -72 52 -53V-17Z')
+  if(m.masonry && m.masonry!=='stone'){
+    c.fillStyle=({ice:'#78eeff55',fire:'#fc501150',timber:'#ad6f3855',lab:'#aaccca66'})[m.masonry]
+    for(let x=1;x<64;x+=9)c.fillRect(x,-90,8,78)
+  }
+  const gate=new Path2D((m.door?m.door==='square':['prison','lab'].includes(m.id))?'M12 -17V-80H52V-17Z':'M12 -17V-53Q12 -72 32 -87Q52 -72 52 -53V-17Z')
   const glass=c.createLinearGradient(0,-84,0,-17)
   glass.addColorStop(0,m.accent)
   glass.addColorStop(.42,m.accent+'66')
