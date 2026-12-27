@@ -31,7 +31,7 @@ export default function ExpeditionEditor({compound,update,apply}){
       {kind==='timed'&&<select aria-label="משך אתגר" value={seconds} onChange={e=>setSeconds(+e.target.value)}>{[20,35,60].map(n=><option key={n} value={n}>{n} שניות</option>)}</select>}
       <p>לחצו להצבה או להסרה. דלת נפתחת מזרחה ודורשת מפתח כסף. כספת דורשת תיבת אספקה. בחדר נסתר בחרו קודם יציאה ואחר כך כניסה.</p>
       {exit&&<strong>בחרו כניסה לחדר הנסתר</strong>}
-      <div className="exp-grid" style={{gridTemplateColumns:'repeat('+map.width+', minmax(30px,1fr))'}}>
+      <div className="exp-grid" style={{gridTemplateColumns:'repeat('+map.width+', minmax(44px,1fr))'}}>
         {Array.from({length:map.height*map.width},(_,i)=>{
           const x=i%map.width,y=Math.floor(i/map.width)
           const found=sites.find(s=>s.x===x&&s.y===y)

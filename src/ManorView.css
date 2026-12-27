@@ -94,7 +94,7 @@
   .visit-shell[data-pad-side] .visit-hud-item {padding:3px 1px; gap:1px; line-height:1.2}
   .visit-shell[data-pad-side] .visit-hud-item span {font-size:clamp(9px,2.55vw,12px)}
   .visit-shell[data-pad-side] .visit-hud-item b {font-size:clamp(12px,3.4vw,15px)}
-  .visit-shell[data-challenge=true][data-pad-side] .visit-world-panel>.visit-map-stage.ih-map-first-layout {
+  .visit-shell[data-challenge][data-pad-side] .visit-world-panel>.visit-map-stage.ih-map-first-layout {
     grid-template-columns:minmax(0,1fr);
     grid-template-areas:"map" "end" "start";
     grid-template-rows:minmax(0,1fr) auto auto;

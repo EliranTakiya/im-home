@@ -140,7 +140,7 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
       const [x,y]=project(site)
       if(!visible(x,y,70)) continue
       c.save()
-      if(!site.to && site.status!=='done'){
+      if(quality===1 && !site.to && site.status!=='done'){
         c.shadowColor=read().theme?.accent??'#ffcc66'
         c.shadowBlur=8
         c.translate(0,Math.sin(t/390+x)*3)

@@ -4,3 +4,12 @@
 .exp-editor .exp-grid{direction:ltr;display:grid;overflow:auto;gap:2px}
 .exp-editor .exp-grid button:disabled{opacity:.22}
 .exp-editor button:focus-visible,.exp-editor button:hover{outline:2px solid gold}
+
+.exp-editor{overscroll-behavior:contain;max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 18px)}
+.exp-editor summary{cursor:pointer;padding:12px;color:#ffdb94}
+.exp-editor label{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+@media(pointer:coarse){
+  .exp-editor button,.exp-editor select{min-height:44px;touch-action:manipulation}
+  .exp-editor select{font-size:16px}
+  .exp-editor .exp-grid{grid-auto-rows:44px}
+}
