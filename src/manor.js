@@ -1,3 +1,4 @@
+import {materialFor,inlay,windowPane} from './materials.js'
 import { isWalkableTile } from './navigation.js'
 
 export const project = ({x,y}) => [800 + (x-y)*64, 150 + (x+y)*32]
@@ -91,7 +92,7 @@ function drawPose(c,cut,name,x,y,h,flip,stride) {
   c.restore()
 }
 
-function wall(c,img,side,i) {
+function wall(c,img,side,i,m) {
   c.save()
   c.scale(side,1)
   c.transform(1,.5,0,1,0,-32)
@@ -109,11 +110,13 @@ function wall(c,img,side,i) {
   c.fillStyle='#57485a'
   c.fillRect(0,-95,64,4)
   c.fillRect(0,-9,64,5)
+  windowPane(c,m,i)
   c.drawImage(img,359,109,39,18,0,-104,64,10)
   c.restore()
 }
 
-export function buildManor(compound,img) {
+export function buildManor(compound,img,theme) {
+  const m=materialFor(theme)
   const layer=document.createElement('canvas')
   layer.width=2144
   layer.height=1200
@@ -146,6 +149,7 @@ export function buildManor(compound,img) {
     c.fillRect(0,0,64,64)
     c.strokeStyle='#ffc88747'
     c.strokeRect(2,2,60,60)
+    inlay(c,m,n)
     if(tile.room===3 || tile.room===5){
       c.strokeStyle='#deb26699'
       c.strokeRect(6,6,52,52)
@@ -154,12 +158,12 @@ export function buildManor(compound,img) {
       c.strokeRect(-12,-12,24,24)
     }
     c.restore()
-    if(tile.north) wall(c,img,1,n)
-    if(tile.west) wall(c,img,-1,n)
+    if(tile.north) wall(c,img,1,n,m)
+    if(tile.west) wall(c,img,-1,n,m)
     if(tile.north || tile.west){
       const side=tile.north?1:-1
       glow(c,side*30,-16,58,'#080616c0')
-      if(n%3===0){
+      if(n%3===0 && m.lights){
         const u=side*32
         c.save()
         c.translate(u,-84)
@@ -167,9 +171,9 @@ export function buildManor(compound,img) {
         c.drawImage(img,629,348,28,57,-12,0,24,48)
         c.restore()
         lights.push([x+u,y-75])
-        glow(c,u,-54,122,'#ff871b92')
+        glow(c,u,-54,122,m.accent+'92')
       } else if(tile.room>=0 && !(tile.x===8 && tile.y===9)){
-        const prop=['books','banner','plant','chair','plant','lion'][tile.room]
+        const prop=m.prop??(m.id==='jungle'?'plant':['books','banner','plant','chair','plant','lion'][tile.room%6])
         sprite(c,img,prop,side*32,-7,prop==='books'?92:68,side<0)
       }
     }
@@ -188,7 +192,7 @@ export function buildManor(compound,img) {
     }
     if(tile.x===1 && tile.y===2) sprite(c,img,'coffer',-34,-3,47)
     if(tile.x===9 && tile.y===8) sprite(c,img,'hearth',-38,-10,83)
-    if(tile.x===9 && tile.y===11){
+    if(compound.map.entrances.some(p=>p.x===tile.x&&p.y===tile.y)){
       glow(c,0,0,115,'#9656ffaf')
       c.strokeStyle='#efd1ff'
       c.lineWidth=2

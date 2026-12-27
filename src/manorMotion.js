@@ -30,7 +30,7 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
   const paintGuest=createGuestPainter(guestImage)
   const atmosphere=createAtmosphere()
   const contactLight=createContactLight()
-  let scene=buildManor(compound,img)
+  let scene=buildManor(compound,img,read().theme)
   let mapKey=JSON.stringify(compound.map)
   const background=document.createElement('canvas')
   const base=background.getContext('2d')
@@ -66,7 +66,7 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
       // Runtime trap placement also clones the map. Reuse its architecture.
       const key=JSON.stringify(compound.map)
       if(key!==mapKey){
-        scene=buildManor(compound,img)
+        scene=buildManor(compound,img,read().theme)
         previousView=null
         mapKey=key
       }
@@ -140,6 +140,11 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
       const [x,y]=project(site)
       if(!visible(x,y,70)) continue
       c.save()
+      if(!site.to && site.status!=='done'){
+        c.shadowColor=read().theme?.accent??'#ffcc66'
+        c.shadowBlur=8
+        c.translate(0,Math.sin(t/390+x)*3)
+      }
       if(site.to){
         const [u,v]=project(site.to)
         c.translate((x+u)/2,(y+v)/2)

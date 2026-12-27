@@ -5,15 +5,15 @@ import { startScene } from './manorMotion.js'
 import { createCamera } from './manorCamera.js'
 import './ManorView.css'
 
-function ManorView({compound,visit,resultRef}) {
+function ManorView({theme,compound,visit,resultRef}) {
   const canvas=useRef(null)
   const frame=useRef({})
   const [camera]=useState(createCamera)
   const [error,setError]=useState(false)
   useEffect(()=>{
     const current=frame.current
-    Object.assign(current,{compound,visit})
-  },[compound,visit])
+    Object.assign(current,{theme,compound,visit})
+  },[theme,compound,visit])
   useEffect(()=>{
     const image=new Image()
     const guest=new Image()

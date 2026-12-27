@@ -152,3 +152,15 @@
   .visit-shell[data-pad-side] .visit-control-rail .visit-live-journal {height:64px}
   .visit-shell[data-pad-side] .visit-panel-heading .visit-legend {gap:5px}
 }
+
+.visit-shell[data-world] .visit-tile:is(.tile-room,.tile-passage){
+  background-image:linear-gradient(135deg,#ffffff0f,transparent 45%,#0003),repeating-linear-gradient(0deg,#0002 0 1px,transparent 1px 33%);
+  box-shadow:inset 0 0 0 1px #ffdea51a;
+}
+.visit-shell:is([data-world=ice],[data-world=lab],[data-world=tower]) .visit-tile.tile-room{
+  background-image:linear-gradient(45deg,transparent 48%,#ffffff24 49% 51%,transparent 52%),linear-gradient(135deg,#ffffff23,transparent);
+}
+@media(prefers-reduced-motion:no-preference){
+  .visit-shell .visit-trap-triggered{animation:trap-wake .65s ease-out}
+}
+@keyframes trap-wake{30%{filter:brightness(2) drop-shadow(0 0 6px currentColor)}}

@@ -29,7 +29,7 @@ import { moveOnFloor } from './manorDirections.js'
 const trapColors = { electric: '⚡', floor: '⌄', gas: '◉', door: '▣' }
 
 function VisitMap({ iso, resultRef, ...props }) {
-  return iso ? <ManorView resultRef={resultRef} compound={props.compound} visit={props.visit} /> : <OriginalMap {...props} />
+  return iso ? <ManorView theme={props.theme} resultRef={resultRef} compound={props.compound} visit={props.visit} /> : <OriginalMap {...props} />
 }
 
 function OriginalMap({ compound, visit, decor = [], material = '', guardian = null, ownerView = false }) {
@@ -145,7 +145,7 @@ function TrapDecisionDialog({ trap, tools, actionKind, disabled, onResolve }) {
 export default function VisitGame({ compound, initialVisit, onHome, onRestart, isActive = true, challengeHouse = null, onChallengeResult }) {
   const [activeCompound, setActiveCompound] = useState(compound)
   const [preview, setPreview] = useState(false)
-  const eligible = challengeHouse?.id === 'beginner-house'
+  const eligible = Boolean(activeCompound?.map?.rooms)
   const iso = eligible && preview
   const guestResultRef = useRef(null)
   const [padSide, setPadSide] = useState(() => {
@@ -483,7 +483,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   const theme = challengeHouse?.theme
   const themeStyle = theme ? { '--visit-theme-wall': theme.wall, '--visit-theme-room': theme.room, '--visit-theme-corridor': theme.corridor, '--visit-theme-floor': theme.floor, '--visit-theme-frame': theme.frame, '--visit-theme-lamp': theme.lamp, '--visit-theme-accent': theme.accent } : undefined
 
-  return <main className="visit-shell" data-pad-side={iso ? padSide : undefined} data-challenge={Boolean(challengeHouse)} dir="rtl" style={themeStyle}>
+  return <main className="visit-shell" data-pad-side={iso ? padSide : undefined} data-challenge={Boolean(challengeHouse)} dir="rtl" data-world={theme?.id??"classic"} style={themeStyle}>
     <header className="visit-header"><button className="visit-back" onClick={leaveVisit}>← למסך הבית</button><div><span className="visit-kicker">מצב משחק · ביקור חי</span><h1>הגנת המתחם</h1></div><div className="visit-seed">מפה v{visit.compoundVersion} <i /> ללא שינוי</div></header>
     <WorkspaceFrame className="visit-workspace">
     <section className={`visit-layout ${visit.status === 'completed' ? 'visit-success' : ''}`}>
@@ -524,7 +524,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
           {!iso && legend}
           {iso && <ManorPad visit={visit} feedback={compassFeedback} disabled={!isActive || terminal || Boolean(visit.pendingAction)}
             onMove={direction => performMove(direction, moveOnFloor)} />}
-        </div>} map={<VisitMap iso={iso} resultRef={guestResultRef} compound={activeCompound} visit={visit} decor={challengeHouse?.decor ?? []} material={challengeHouse?.theme?.grain} guardian={challengeHouse && visit.ownerMode === 'ai' ? visit.guardian : null} ownerView={!challengeHouse && visit.ownerMode === 'human'} />} endRail={<div className="visit-control-rail">
+        </div>} map={<VisitMap theme={theme} iso={iso} resultRef={guestResultRef} compound={activeCompound} visit={visit} decor={challengeHouse?.decor ?? []} material={challengeHouse?.theme?.grain} guardian={challengeHouse && visit.ownerMode === 'ai' ? visit.guardian : null} ownerView={!challengeHouse && visit.ownerMode === 'human'} />} endRail={<div className="visit-control-rail">
           {challengeHouse ? <section className="guardian-status-panel" aria-label="שומר הבית של אתגר המחשב">
             <div><span className="guardian-status-icon" aria-hidden="true">◆</span><div><b>בעל הבית: מחשב</b><small>{({ waiting: 'ממתין להזדמנות', present: 'נמצא במתחם', absent: 'לא יופיע בביקור הזה', retreated: 'נסוג מהמתחם' })[visit.guardian?.phase] ?? 'פעיל'}</small></div></div>
             <span className="guardian-locked-difficulty" aria-label="רמת קושי נעולה">{GUARDIAN_DIFFICULTIES[visit.guardian?.difficulty ?? 'normal']?.label ?? 'רגיל'} · קושי נעול</span>
