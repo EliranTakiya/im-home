@@ -1,3 +1,4 @@
+import {cues} from './cues.js'
 import {Soundtrack} from './soundtrack.js'
 export const AUDIO_PREFERENCES_KEY = 'im-home-audio-preferences-v1'
 export const DEFAULT_AUDIO_PREFERENCES = Object.freeze({ musicEnabled: true, effectsEnabled: true, musicVolume: 0.3, effectsVolume: 0.6 })
@@ -260,7 +261,7 @@ export class AudioManager {
   }
 
   playSound(sound, dedupeKey = null) {
-    const profile = SOUND_EVENT_PROFILES[sound]
+    const profile = SOUND_EVENT_PROFILES[sound]??cues[sound]
     if (!this.preferences.effectsEnabled || !profile) return false
     if (dedupeKey !== null) {
       const key = `${sound}:${dedupeKey}`
@@ -270,14 +271,19 @@ export class AudioManager {
     }
     const context = this.createAudioContext()
     if (!context) return false
+    const time=context.currentTime
+    this.recentVoices=(this.recentVoices??[]).filter(t=>t>time-.16)
+    if(this.recentVoices.length>=5 && cues[sound])return false
+    this.recentVoices.push(time)
     const play = () => {
+      if(!this.preferences.effectsEnabled||!this.preferences.effectsVolume)return
       profile.notes.forEach((frequency, index) => {
         const oscillator = context.createOscillator()
         const gain = context.createGain()
         const startAt = context.currentTime + index * profile.spacing
         const endAt = startAt + profile.duration
         oscillator.type = profile.wave
-        oscillator.frequency.setValueAtTime(frequency, startAt)
+        oscillator.frequency.setValueAtTime(cues[sound]?frequency*(.985+Math.random()*.03):frequency, startAt)
         gain.gain.setValueAtTime(0.0001, startAt)
         gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, profile.level * this.preferences.effectsVolume), startAt + Math.min(0.018, profile.duration / 5))
         gain.gain.exponentialRampToValueAtTime(0.0001, endAt)

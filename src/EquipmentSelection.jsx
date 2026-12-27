@@ -1,3 +1,4 @@
+import {audioManager} from './audioManager.js'
 import {ALL_TRAPS} from './traps.js'
 import {loadChallengeProgress,challengeAchievementStats} from './challenges/progress.js'
 import { useMemo, useState } from 'react'
@@ -34,6 +35,7 @@ export default function EquipmentSelection({ onStart, onCancel, stepLabel = 'ש�
     const next = selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id]
     const result = selectTools(store, next)
     if (!result.ok) { setNotice('הציוד חורג מקיבולת התיק. הסירו כלי או שדרגו את התיק.'); return }
+    audioManager.playSound(selected.includes(id)?'close':'select')
     setSelected(result.store.selectedToolIds)
     setNotice('')
   }

@@ -1,3 +1,4 @@
+import {audioManager} from './audioManager.js'
 import {archiveRelics} from './expedition.js'
 import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
@@ -19,6 +20,7 @@ function Countdown({site,act}){
   useEffect(()=>{
     const tick=()=>{
       const n=Math.max(0,Math.ceil((site.deadline-Date.now())/1000))
+      if(n>0&&n<=5) audioManager.playSound('tick',site.id+':'+site.deadline+':'+n)
       setLeft(n)
       if(!n) act({id:site.id,type:'timeout',attempt:site.attempts})
     }

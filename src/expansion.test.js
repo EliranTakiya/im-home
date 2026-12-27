@@ -104,3 +104,13 @@ test('12 distinct motifs and only one active music bus per scene',()=>{
     assert.equal(score.bus,null)
   }finally{score.stop()}
 })
+
+import {cues,journalCue,stepCue} from './cues.js'
+test('audio cues distinguish successful healing, doors and surface steps',()=>{
+  assert.equal(journalCue({type:'use'}),'heal')
+  assert.equal(journalCue({type:'use',site:'door'}),'use')
+  assert.equal(journalCue({type:'door'}),'unlock')
+  assert.equal(journalCue({type:'denied'}),null)
+  assert.notEqual(stepCue('timber'),stepCue('ice'))
+  for(const kind of ['fire','ice','laser','gas','door','electric','floor']) assert.ok(cues[kind])
+})

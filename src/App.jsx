@@ -216,6 +216,13 @@ function App() {
     if (!result.ok) return
     const progressSaved = saveChallengeProgress(result.progress)
     if (progressSaved) {
+      if(!result.duplicate){
+        const before=challengeProgress.houses[houseId]
+        const after=result.progress.houses[houseId]
+        if(after?.completed&&!before?.completed)audioManager.playSound('unlock',session.id)
+        if(after?.bestSteps!=null && after.bestSteps<(before?.bestSteps??Infinity))audioManager.playSound('record',session.id)
+        if(result.progress.rewardLedger.length>challengeProgress.rewardLedger.length)audioManager.playSound('award',session.id)
+      }
       const guestRewards = syncGuestChallengePerkRewards(loadPerkStore(), result.progress)
       if (guestRewards.grants.length) savePerkStore(guestRewards.store)
     }

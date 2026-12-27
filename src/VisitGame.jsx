@@ -1,3 +1,4 @@
+import {journalCue,stepCue} from './cues.js'
 import {styles} from './appearance.js'
 import {movementBlocked} from './compassFeedback.js'
 import {noticePages} from './visitNotificationLayout.js'
@@ -254,11 +255,23 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
     previousSoundVisitRef.current = visit
     if (previous.id !== visit.id) return
     const positionChanged = previous.guest.position.x !== visit.guest.position.x || previous.guest.position.y !== visit.guest.position.y
-    if (positionChanged) audioManager.playSound('movement', `${visit.id}:move:${visit.guest.turns}:${visit.guest.position.x}:${visit.guest.position.y}`)
+    if (positionChanged) audioManager.playSound(stepCue(challengeHouse?.theme?.grain??activeCompound.appearance?.grain), `${visit.id}:move:${visit.guest.turns}:${visit.guest.position.x}:${visit.guest.position.y}`)
+    for(const entry of visit.adventure?.journal.slice(previous.adventure?.journal.length??0)??[]){
+      const cue=journalCue(entry)
+      if(cue)audioManager.playSound(cue,visit.id+':journal:'+entry.id)
+    }
+    if(visit.pendingAction && !previous.pendingAction)audioManager.playSound('warning',visit.id+':warn:'+visit.guest.turns)
+    const fired=new Set()
+    for(const item of activeCompound.items){
+      if(item.type==='trap'&&visit.trapStates[item.id]?.triggered&&!previous.trapStates[item.id]?.triggered){
+        fired.add(item.id)
+        audioManager.playSound(item.trapType,visit.id+':trap:'+item.id)
+      }
+    }
     const newEvents = visit.events.slice(previous.events.length)
     for (const [index, entry] of newEvents.entries()) {
       const sound = soundForVisitEvent(entry)
-      if (sound && sound !== 'victory') audioManager.playSound(sound, `${visit.id}:event:${previous.events.length + index}:${entry.type}`)
+      if (sound && sound !== 'victory' && !(sound==='trap'&&fired.has(entry.trapId))) audioManager.playSound(sound, `${visit.id}:event:${previous.events.length + index}:${entry.type}`)
     }
     const oldPerkEvents = previous.perks?.events ?? []
     const newPerkEvents = (visit.perks?.events ?? []).slice(oldPerkEvents.length)
@@ -267,7 +280,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
       const sound = entry.role === 'owner' ? 'hostPerk' : 'guestPerk'
       audioManager.playSound(sound, `${visit.id}:perk:${oldPerkEvents.length + index}:${entry.perkId}`)
     }
-  }, [visit])
+  }, [visit,activeCompound,challengeHouse])
   useEffect(() => { challengeResultRef.current = onChallengeResult }, [onChallengeResult])
 
   useEffect(() => {
@@ -485,7 +498,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   useEffect(()=>{
     if(!isActive||terminal)return
     audioManager.setScene({id:challengeHouse?.id??styles[theme?.music]?.[1]??'old-manor',ambient:theme?.ambient!==false,
-      danger:visit.guardian?.phase==='present'||visit.guest.health<=25,challenge:Boolean(visit.pendingAction||visit.adventure?.sites?.some(s=>s.status==='active'))})
+      danger:visit.guardian?.phase==='present'||visit.guest.health<=25,challenge:Boolean(visit.pendingAction||visit.adventure?.sites?.some(s=>s.status==='playing'))})
   },[visit,challengeHouse,theme,isActive,terminal])
   useEffect(()=>{
     if(isActive && !terminal)return ()=>audioManager.setScene(null)
