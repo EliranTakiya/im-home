@@ -1,3 +1,4 @@
+import {styles} from './appearance.js'
 import {movementBlocked} from './compassFeedback.js'
 import {noticePages} from './visitNotificationLayout.js'
 import {protectionSince} from './adventureEffects.js'
@@ -481,6 +482,14 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   }
 
   const theme = challengeHouse?.theme??activeCompound.appearance
+  useEffect(()=>{
+    if(!isActive||terminal)return
+    audioManager.setScene({id:challengeHouse?.id??styles[theme?.music]?.[1]??'old-manor',ambient:theme?.ambient!==false,
+      danger:visit.guardian?.phase==='present'||visit.guest.health<=25,challenge:Boolean(visit.pendingAction||visit.adventure?.sites?.some(s=>s.status==='active'))})
+  },[visit,challengeHouse,theme,isActive,terminal])
+  useEffect(()=>{
+    if(isActive && !terminal)return ()=>audioManager.setScene(null)
+  },[isActive,terminal])
   const themeStyle = theme ? { '--visit-theme-wall': theme.wall, '--visit-theme-room': theme.room, '--visit-theme-corridor': theme.corridor, '--visit-theme-floor': theme.floor, '--visit-theme-frame': theme.frame, '--visit-theme-lamp': theme.lamp, '--visit-theme-accent': theme.accent } : undefined
 
   return <main className="visit-shell" data-pad-side={iso ? padSide : undefined} data-challenge={Boolean(challengeHouse)} dir="rtl" data-world={theme?.id??"classic"} style={themeStyle}>

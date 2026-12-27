@@ -85,3 +85,22 @@ test('personal style is independent of layout and survives normal storage',()=>{
     assert.deepEqual(saved.items,base.items)
   }
 })
+
+import {Soundtrack,scoreFor} from './soundtrack.js'
+import {CHALLENGE_HOUSES} from './challenges/houses.js'
+test('12 distinct motifs and only one active music bus per scene',()=>{
+  assert.equal(new Set(CHALLENGE_HOUSES.map(h=>JSON.stringify(scoreFor(h.id)))).size,12)
+  const score=new Soundtrack()
+  const ctx={state:'suspended',currentTime:0,createGain:()=>({context:ctx,gain:{setTargetAtTime(){},setValueAtTime(){}},connect(){},disconnect(){}})}
+  const prefs={musicEnabled:true,musicVolume:.4}
+  try{
+    score.update(ctx,{id:'ice'},prefs)
+    const first=score.bus
+    score.update(ctx,{id:'ice',danger:true},prefs)
+    assert.equal(first,score.bus)
+    score.update(ctx,{id:'lab'},prefs)
+    assert.notEqual(first,score.bus)
+    score.update(ctx,{id:'lab'},{...prefs,musicEnabled:false})
+    assert.equal(score.bus,null)
+  }finally{score.stop()}
+})

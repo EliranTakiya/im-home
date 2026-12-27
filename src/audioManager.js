@@ -1,3 +1,4 @@
+import {Soundtrack} from './soundtrack.js'
 export const AUDIO_PREFERENCES_KEY = 'im-home-audio-preferences-v1'
 export const DEFAULT_AUDIO_PREFERENCES = Object.freeze({ musicEnabled: true, effectsEnabled: true, musicVolume: 0.3, effectsVolume: 0.6 })
 
@@ -95,6 +96,7 @@ export class AudioManager {
     this.listeners = new Set()
     this.context = null
     this.unlocked = false
+    this.score=new Soundtrack()
     this.musicContext = null
     this.currentTrack = null
     this.audio = null
@@ -121,6 +123,7 @@ export class AudioManager {
   setPreferences(patch) {
     const previous = this.preferences
     this.preferences = sanitizeAudioPreferences({ ...this.preferences, ...patch })
+    this.syncScore()
     this.publishPreferences()
     if (previous.musicEnabled && !this.preferences.musicEnabled) { this.transition += 1; this.fadeOutMusic(180) }
     else if (!previous.musicEnabled && this.preferences.musicEnabled) { this.transition += 1; this.pendingTrack = null; this.applyMusicContext() }
@@ -157,7 +160,17 @@ export class AudioManager {
     this.applyMusicContext()
   }
 
+  setScene(scene){
+    this.scene=scene
+    this.syncScore()
+  }
+
+  syncScore(){
+    this.score.update(this.unlocked?this.context:null,this.scene,this.preferences)
+  }
+
   applyMusicContext() {
+    this.syncScore()
     const track = musicTrackForContext(this.musicContext)
     const source = AUDIO_ASSETS.music[track]
     if (!this.preferences.musicEnabled || !source || !this.unlocked) {
@@ -290,6 +303,7 @@ export class AudioManager {
   attachLifecycleHandling(documentRef = globalThis.document) {
     if (!documentRef?.addEventListener) return () => {}
     const hide = () => {
+      this.score.stop()
       this.audio?.pause?.()
       if (this.context?.state === 'running') this.context.suspend?.().catch?.(() => {})
     }
