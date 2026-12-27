@@ -122,8 +122,9 @@ test('challenge AI can activate configured Host Perks through the existing bound
 })
 
 test('Challenge House guardian loadouts are explicit and remain within the existing two-Perk limit', () => {
-  assert.deepEqual(CHALLENGE_HOUSES.map((house) => house.guardianPerks), [[], ['trap-reinforcement'], ['trap-reinforcement', 'spectator-control']])
-  assert.deepEqual(CHALLENGE_HOUSES.map((house) => house.guardianDifficulty), ['easy', 'normal', 'hard'])
+  assert.deepEqual(CHALLENGE_HOUSES.map((house) => house.guardianPerks), [[], ['trap-reinforcement'], ['trap-reinforcement', 'spectator-control'],
+    ...Array(3).fill(['trap-reinforcement']), ...Array(6).fill(['trap-reinforcement','spectator-control'])])
+  assert.deepEqual(CHALLENGE_HOUSES.map((house) => house.guardianDifficulty), ['easy', 'normal', 'hard',...Array(3).fill('normal'),...Array(6).fill('hard')])
   for (const house of CHALLENGE_HOUSES) {
     assert.ok(house.guardianPerks.length <= 2)
     assert.ok(house.guardianPerks.every((perkId) => ['trap-reinforcement', 'spectator-control'].includes(perkId)))

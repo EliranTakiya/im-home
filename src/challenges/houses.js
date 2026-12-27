@@ -1,3 +1,4 @@
+import {newHouses} from './worlds.js'
 import { createCompoundData } from '../compound.js'
 import { createTrapData } from '../traps.js'
 
@@ -57,6 +58,7 @@ export const CHALLENGE_HOUSES = Object.freeze([
       { id: 'e-door-east', trapType: 'door', x: 17, y: 4, visibility: 'visible', effect: { lockDuration: 3, openMode: 'automatic' } },
     ],
   }),
+  ...newHouses,
 ])
 
 function createHouseTrap(spec) {

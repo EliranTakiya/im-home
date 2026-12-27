@@ -54,3 +54,19 @@ for(const type of ['fire','ice','laser']) test(type+' limited encounter and equi
   assert.equal(defended.equipment.tools[id].usesRemaining,0)
   assert.ok(type==='ice'?defended.guest.stunTurnsRemaining<bare.guest.stunTurnsRemaining:defended.guest.health>bare.guest.health)
 })
+
+import {newHouses} from './challenges/worlds.js'
+import {findShortestPath} from './navigation.js'
+for(const house of newHouses) test(house.id+' has accessible sites and a safe route around hazards',()=>{
+  const c=createChallengeCompound(house.id)
+  const sites=c.map.adventureSites
+  assert.ok(validSites(c,sites))
+  const v=createVisit(c)
+  assert.equal(v.adventure.sites.length,sites.length)
+  c.map.walls=house.traps.map(({x,y})=>({x,y,w:1,h:1,width:1,height:1}))
+  for(const goal of [...sites,...c.map.rooms]) {
+    const path=findShortestPath(c,v.entrance,goal,v)
+    assert.ok(path.length)
+    assert.ok(!path.some(p=>house.traps.some(t=>t.x===p.x&&t.y===p.y)))
+  }
+})
