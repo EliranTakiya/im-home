@@ -164,3 +164,8 @@
   .visit-shell .visit-trap-triggered{animation:trap-wake .65s ease-out}
 }
 @keyframes trap-wake{30%{filter:brightness(2) drop-shadow(0 0 6px currentColor)}}
+
+@keyframes runeImpact{40%{transform:translateY(var(--jump)) rotate(var(--spin)) scale(1.35);box-shadow:0 0 15px currentColor}}
+@media(prefers-reduced-motion:no-preference){
+  .visit-shell .visit-trap-triggered[style*="--spin"]{animation:runeImpact .55s ease-out}
+}

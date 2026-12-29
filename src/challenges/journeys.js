@@ -1,3 +1,4 @@
+import {normalizeTrapData} from '../traps.js'
 import {siteFor} from '../expedition.js'
 
 // Public coordinates are independent of the secret destination. Each door
@@ -30,6 +31,19 @@ export function prepareJourney(c,house){
   })
   const room=sites.find(s=>s.type==='room')
   if(room && house.order>=6) sites.find(s=>s.key==='brass').requires=[room.id]
+  // Optional branches only, always visible and clear of doors and sites.
+  const dangers={
+    pyramid:'spike:1,8 collapse:18,2',ice:'walls:2,3 field:17,8',
+    fire:'shock:1,8 drain:18,3',lab:'magnet:1,8 poison:18,3',
+    haunted:'dark:1,8 illusion:18,3',jungle:'paralysis:1,8 deception:17,3',
+    prison:'confusion:1,8 time:18,2',tower:'vortex:1,8 teleport:18,3',
+    castle:'curse:1,8',
+  }
+  for(const token of dangers[house.id]?.split(' ')??[]){
+    const [trapType,xy]=token.split(':'),[x,y]=xy.split(',').map(Number)
+    c.items.push(normalizeTrapData({id:house.id+'-'+trapType,type:'trap',trapType,x,y,w:1,h:1,
+      visibility:'visible',effect:{strength:1+Math.floor((house.order-4)/3)}}))
+  }
   c.map.adventureSites=sites
   return c
 }

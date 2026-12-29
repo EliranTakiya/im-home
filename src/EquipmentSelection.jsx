@@ -25,6 +25,7 @@ export default function EquipmentSelection({ onStart, onCancel, stepLabel = 'ש�
   const equipmentFamilyNames = { electric: 'חשמל', gas: 'גז', floor: 'רצפה נופלת', door: 'דלתות' }
   const usedSpace = validateToolSelection(store, selected).usedSpace ?? 0
   function effectLabel(tool, level) {
+    if(tool.impact.kind==='neutralize') return 'נטרול מלא · '+(1+level)+' שימושים'
     if(tool.impact.kind==='thaw') return 'קיצור ב־'+(1+level)+' תורות'
     if (tool.impact.kind === 'reduce-next-damage') return `הפחתת ${tool.impact.amount + level * 5} נזק בהפעלה אחת`
     if (tool.impact.kind === 'reduce-damage-per-turn') return `הפחתת ${tool.impact.amount + level * 5} נזק בכל תור חשיפה`

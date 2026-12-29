@@ -47,6 +47,11 @@ export function paintTrap(c,img,trap,visual,t,quality){
     c.textAlign='center'
     c.shadowColor=color
     c.shadowBlur=6
+    const index=specials[type].index
+    if(index>=0){
+      c.translate(0,-lift*(index%5)*4)
+      c.rotate(lift*(index%2?1:-1)*(.12+index*.04))
+    }
     c.fillText(specials[type].glyph,0,10-25*lift)
     for(let i=-2;i<=2;i++){
       c.beginPath()

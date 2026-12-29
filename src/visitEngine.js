@@ -1,9 +1,10 @@
+import {hazardImpact} from './hazards.js'
 import {specialImpact} from './specialTraps.js'
 import {startAdventure, trackAdventure, absorbTrap, protect} from './adventure.js'
 import { ALL_TRAPS } from './traps.js'
 import { createVisitPerkState, HOST_PERK_CONFIG } from './perks.js'
 import { EQUIPMENT_CATALOG, toolsForTrapEncounter, consumeToolUse } from './equipment.js'
-import { calculateStepBudget, closedPassage, findShortestPath, isWalkableTile, minimumVisitSteps, stepTarget } from './navigation.js'
+import { walkableNeighbors, calculateStepBudget, closedPassage, findShortestPath, isWalkableTile, minimumVisitSteps, stepTarget } from './navigation.js'
 import { createGameplayTimer, elapsedGameplayMs, serializeVisitWithPausedTimer, resumeGameplayTimer } from './gameTimer.js'
 
 export const VISIT_RESULTS_KEY = 'im-home-visit-results-v1'
@@ -48,6 +49,13 @@ function event(visit, type, message, trapId = null, details = {}) {
 function recordMovement(visit, { preserveProgress = false } = {}) {
   const guest = visit.guest
   guest.stepsTaken += 1
+  if(guest.curse && guest.stepsTaken>guest.curse.until) delete guest.curse
+  if(guest.poison && guest.stepsTaken>guest.poison.start){
+    const p=guest.poison
+    if(--p.remaining===0) delete guest.poison
+    applyDamage(visit,p.amount,'poison',p.trap)
+    if(visit.outcome==='dead') return
+  }
   if (!preserveProgress) guest.progress = visit.minimumSteps ? Math.min(99, Math.round(guest.stepsTaken / visit.minimumSteps * 100)) : 100
   if (visit.stage === 'outbound' && key(guest.position) === key(visit.target)) {
     visit.stage = 'returning'
@@ -90,6 +98,10 @@ export function calculateVisitScore(visit) {
 
 function applyDamage(visit, damage, source, trap) {
   const guest = visit.guest
+  if(guest.curse && damage>0 && guest.stepsTaken<guest.curse.until){
+    damage+=guest.curse.amount
+    delete guest.curse
+  }
   const actualDamage = Math.min(guest.health, Math.max(0, Math.floor(Number(damage) || 0)))
   if (actualDamage <= 0) return 0
   if (visit.perks?.active?.guest?.includes('emergency-shield')) {
@@ -151,12 +163,37 @@ function applyGasDamage(compound, visit, position, damagedThisTurn) {
   }
 }
 
-function applyTrap(compound, visit, trap, { manual = false, damageReduction = 0, floorRecovery = false, doorReduction = 0 } = {}) {
+function activateHazard(compound,visit,trap,neutralized){
+  if(neutralized){
+    const message=trap.name+' נוטרלה · נוצל שימוש אחד'
+    protect(visit,'equipment',message)
+    event(visit,'neutralized',message,trap.id)
+    return
+  }
+  const g=visit.guest
+  const n=Math.min(3,reinforcedValue(visit,trap,trap.effect.strength))
+  const impact=hazardImpact(trap.trapType,n,visit,walkableNeighbors(compound,trap,visit).length)
+  const {damage,delay,rotate,curse,poison,bounce}=impact
+  event(visit,'hazard',trap.name+' · '+trap.description+(delay?' · עיכוב '+delay:''),trap.id,{impact})
+  if(delay) g.stunTurnsRemaining=Math.max(g.stunTurnsRemaining,delay)
+  if(rotate){
+    const directions=['north','east','south','west']
+    g.facing=directions[(directions.indexOf(g.facing)+rotate)%4]
+  }
+  if(curse) g.curse={amount:curse,until:g.stepsTaken+5}
+  if(poison) g.poison={amount:poison,start:g.stepsTaken+1,remaining:2,trap:{id:trap.id,name:trap.name}}
+  if(bounce) visit.trapStates[trap.id].bounce=true
+  if(damage) applyDamage(visit,damage,trap.trapType,trap)
+}
+
+function applyTrap(compound, visit, trap, { manual = false, neutralized=false, damageReduction = 0, floorRecovery = false, doorReduction = 0 } = {}) {
   const state = visit.trapStates[trap.id]
   if (!state || state.triggered) return
   state.triggered = true
   const effect = trap.effect ?? ALL_TRAPS[trap.trapType]?.defaultEffect ?? {}
-  if (ALL_TRAPS[trap.trapType]?.special) {
+  if(ALL_TRAPS[trap.trapType]?.index>=0){
+    activateHazard(compound,visit,trap,neutralized)
+  } else if (ALL_TRAPS[trap.trapType]?.special) {
     const {damage,delay}=specialImpact(trap.trapType,effect.strength,visit.guest)
     if(delay){
       const turns=Math.max(0,delay-damageReduction)
@@ -228,7 +265,7 @@ function resolveAutomaticTrap(compound, visit, trap, position, activeGasTrapIds,
     if (rerouteNext && (!secondTrap || visit.trapStates[secondTrap.id]?.triggered || visit.trapStates[secondTrap.id]?.ignored)) visit.guest.position = rerouteNext
     if (visit.trapStates[trap.id]?.requiresKey || visit.trapStates[trap.id]?.lockedTurnsRemaining > 0) visit.reroutes += 1
   } else if (!(trap.trapType === 'floor' && trap.effect?.kind === 'restart' && !floorRecovery)) {
-    visit.guest.position = position
+    if(!visit.trapStates[trap.id].bounce) visit.guest.position = position
   }
   if (trap.trapType === 'gas') {
     activeGasTrapIds.add(trap.id)
@@ -328,7 +365,7 @@ function advanceVisitState(compound, currentVisit, command = 'auto') {
         if (!secondTrap || visit.trapStates[secondTrap.id]?.triggered || visit.trapStates[secondTrap.id]?.ignored) guest.position = rerouteNext
         visit.reroutes += 1
       } else {
-        if (!(trap.trapType === 'floor' && trap.effect?.kind === 'restart')) guest.position = next
+        if (!visit.trapStates[trap.id].bounce && !(trap.trapType === 'floor' && trap.effect?.kind === 'restart')) guest.position = next
       }
       if (trap.trapType === 'gas') applyGasDamage(compound, visit, guest.position, gasDamageApplied)
       if (visit.outcome !== 'active') { finishTurn(); return visit }
@@ -382,19 +419,20 @@ function resolvePendingTrapState(compound, currentVisit, activate = true, toolId
     doorReduction = usage.tool.impact.kind === 'shorten-timed-lock' ? usage.tool.impact.turns : 0
     event(visit, 'equipment', `${EQUIPMENT_CATALOG[usage.tool.id].name} הופעלו מול ${trap.name}.`, trap.id, { toolId: usage.tool.id, amount: damageReduction, impact: usage.tool.impact })
   }
-  if (activate && trap) applyTrap(compound, visit, trap, { manual: !automatic, damageReduction, floorRecovery, doorReduction })
+  if (activate && trap) applyTrap(compound, visit, trap, { manual: !automatic, neutralized:EQUIPMENT_CATALOG[toolId]?.impact.kind==="neutralize", damageReduction, floorRecovery, doorReduction })
   else { visit.trapStates[trapId].ignored = true; event(visit, 'skip', 'האורח בחר לדלג על המלכודת.', trapId) }
   if (automatic && trap) {
     return resolveAutomaticTrap(compound, visit, trap, position, new Set(pendingAction.activeGasTrapIds ?? []), floorRecovery)
   }
   if (visit.outcome === 'active' && trap?.trapType !== 'door' && !(trap?.trapType === 'floor' && trap.effect?.kind === 'restart' && !floorRecovery)) {
-    visit.guest.position = position
+    if(!visit.trapStates[trap.id].bounce) visit.guest.position = position
     if (trap?.trapType === 'gas') {
       applyGasDamage(compound, visit, visit.guest.position, new Set())
       if (visit.trapStates[trap.id].gasTurnsRemaining > 0) visit.trapStates[trap.id].gasTurnsRemaining -= 1
       refreshGasExposure(compound, visit, visit.guest.position)
     }
     if (visit.outcome !== 'active') return visit
+    if(ALL_TRAPS[trap?.trapType]?.index>=0 || visit.guest.poison){ recordMovement(visit); return visit }
     visit.guest.stepsTaken += 1
     visit.guest.progress = visit.plannedSteps ? Math.min(99, Math.round(visit.guest.stepsTaken / visit.plannedSteps * 100)) : 100
   }

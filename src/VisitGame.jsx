@@ -28,6 +28,10 @@ import ManorPad from './ManorPad.jsx'
 import ManorView from './ManorView.jsx'
 import { moveOnFloor } from './manorDirections.js'
 
+function trapStyle(t){
+  if(!(t?.index>=0)) return
+  return {color:t.color,borderColor:t.color,'--spin':(t.index%2?-1:1)*(18+6*t.index)+'deg','--jump':-(4+t.index%5*2)+'px'}
+}
 const trapColors = { electric: '⚡', floor: '⌄', gas: '◉', door: '▣' }
 
 function VisitMap({ iso, resultRef, ...props }) {
@@ -69,7 +73,7 @@ function OriginalMap({ compound, visit, decor = [], material = '', guardian = nu
           {entrance && <span className="visit-entrance-label">כניסה</span>}
           {decoration && <span className="visit-decor" title={decoration.label} aria-hidden="true">{decoration.glyph}</span>}
           {visit.adventure && <SiteMarker sites={visit.adventure.sites} x={x} y={y} />}
-          {discovered && <span className={`visit-trap visit-trap-${trap.trapType} ${triggered ? 'visit-trap-triggered' : ''}`} title={ALL_TRAPS[trap.trapType]?.name}>{trapColors[trap.trapType]??ALL_TRAPS[trap.trapType]?.glyph}</span>}
+          {discovered && <span className={`visit-trap visit-trap-${trap.trapType} ${triggered ? 'visit-trap-triggered' : ''}`} style={trapStyle(ALL_TRAPS[trap.trapType])} title={ALL_TRAPS[trap.trapType]?.name}>{trapColors[trap.trapType]??ALL_TRAPS[trap.trapType]?.glyph}</span>}
         </div>
       })}
       <div className="visit-guest-layer" aria-hidden="true">
@@ -107,6 +111,7 @@ function describeToolImpact(tool) {
   const impact = tool.impact ?? {}
   if (impact.kind === 'reduce-next-damage') return `הפחתת ${impact.amount} נקודות מהנזק בפגיעה הקרובה.`
   if (impact.kind === 'reduce-damage-per-turn') return `הפחתת ${impact.amount} נקודות נזק בכל תור חשיפה לאירוע הגז.`
+  if(impact.kind==='neutralize') return 'נטרול מלא של המלכודת בשימוש אחד'
   if(impact.kind==='thaw') return 'קיצור העיכוב בקרח ב־'+impact.turns+' תורות'
   if (impact.kind === 'prevent-restart') return 'מניעת החזרה לכניסה; האורח עדיין ייעצר.'
   if (impact.kind === 'shorten-timed-lock') return `קיצור הנעילה ב־${impact.turns} תורות.`
