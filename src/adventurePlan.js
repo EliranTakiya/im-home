@@ -15,6 +15,10 @@ const generators={
     const answer=sequence.pop()
     return {question:'מהו הסמל הבא בתבנית?',line:sequence.join('  ')+'  ?',options:[...config.symbols],answer}
   },
+  product(draw){
+    const a=2+draw(7), b=3+draw(8), offset=draw(4)
+    return {question:'השלימו את חותם הכפל',line:a+' × ? = '+a*b,options:[0,1,2,3].map(i=>String(b+i-offset)),answer:String(b)}
+  },
   sum(draw){
     const {min,range}=config.puzzles.sum
     const a=min+draw(range), b=min+draw(range), offset=draw(3)
@@ -31,7 +35,7 @@ export function validatePlan(compound,visit,sites) {
   for(const door of sites.filter(s=>s.type==='door')){
     const p=door.to
     if(!p || Math.abs(door.x-p.x)+Math.abs(door.y-p.y)!==1) return ['door']
-    if(sites.some(s=>sameTile(s,p)) || endpoints.has(p.x+':'+p.y)) errors.push('overlap')
+    if(compound.items.some(t=>t.type==='trap'&&sameTile(t,p)) || sites.some(s=>sameTile(s,p)) || endpoints.has(p.x+':'+p.y)) errors.push('overlap')
     endpoints.add(p.x+':'+p.y)
     // Each blocked edge must have a bypass even with every door closed.
     if(!findShortestPath(compound,door,p,locked).length) errors.push('bypass')
@@ -52,6 +56,8 @@ export function validatePlan(compound,visit,sites) {
     if(s.rewards?.some(r=>Math.abs(r.steps??0)>config.caps.steps || Math.abs(r.health??0)>config.caps.health || (r.item && !config.items[r.item]))) errors.push('reward')
   }
   for(let i=0;i<sites.length;i++) for(const s of sites){
+    if(s.key && !sites.some(t=>t.loot?.item===s.key && sorted.has(t.id))) continue
+    if(s.requiresItem && !sites.some(t=>t.loot?.item===s.requiresItem && sorted.has(t.id))) continue
     if((s.requires??[]).every(id=>sorted.has(id))) sorted.add(s.id)
   }
   if(sorted.size!==ids.size) errors.push('dependency')

@@ -50,6 +50,11 @@ export function availableSite(v) {
 export function trackAdventure(v) {
   if(!v.adventure) return v
   const site=availableSite(v)
+  const waiting=atSite(v)
+  if(!site && waiting?.status==='ready' && !waiting.hidden && waiting.requires?.length && !waiting.hinted){
+    waiting.hinted=true
+    log(v,'locked','נדרשת השלמה של '+v.adventure.sites.filter(s=>waiting.requires.includes(s.id)).map(s=>s.name).join(', '),waiting)
+  }
   if(site && !site.visited){
     site.visited=true
     site.hidden=false
@@ -112,7 +117,7 @@ export function interact(compound,current,action,now=Date.now()) {
   if(s.type==='secret'){
     if(!['pass','stay'].includes(action.type)) return current
     if(action.type==='pass'){
-      if(!s.exit || compound.items.some(t=>sameTile(t,s.exit))) return current
+      if(!s.exit || compound.items.some(t=>t.type==='trap' && sameTile(t,s.exit))) return current
       v.guest.position={...s.exit}
     }
     s.status='done'

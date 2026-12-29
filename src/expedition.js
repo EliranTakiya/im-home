@@ -37,7 +37,7 @@ export function validSites(c,sites){
   const entrance=c.map.entrances[0]
   return sites.length<=24 && sites.every(s=>Object.hasOwn(templates,s.type) &&
     (!s.seconds || [20,35,60].includes(s.seconds)) &&
-    (!s.exit || (isWalkableTile(c,s.exit) && !c.items.some(t=>t.x===s.exit.x&&t.y===s.exit.y))) &&
+    (!s.exit || (isWalkableTile(c,s.exit) && !c.items.some(t=>t.type==="trap"&&t.x===s.exit.x&&t.y===s.exit.y))) &&
     (!s.loot || adventureConfig.items[s.loot.item])) &&
     !validatePlan(c,{entrance},sites).length
 }

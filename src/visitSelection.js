@@ -1,3 +1,4 @@
+import {prepareJourney} from './challenges/journeys.js'
 import { createChallengeCompound, getChallengeHouse } from './challenges/houses.js'
 import { isChallengeHouseUnlocked } from './challenges/progress.js'
 
@@ -9,6 +10,7 @@ export function selectChallengeVisitTarget(progress, houseId) {
   if (!house || !isChallengeHouseUnlocked(progress, houseId)) return null
   const compound = createChallengeCompound(houseId)
   if (!compound) return null
+  prepareJourney(compound,house)
   return Object.freeze({ visitType: VISIT_TYPES.CHALLENGE, mapSource: 'challenge-catalog', houseId: house.id, compound })
 }
 
