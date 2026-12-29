@@ -237,8 +237,8 @@ export function analyzeCompoundPaths(compound, { routeLimit = ROUTE_SAMPLE_LIMIT
   const distanceToGoal = distancesFrom(compound, goal)
   const distanceFromEntrance = distancesFrom(compound, entrance)
   const unreachableRooms = (compound.map.rooms ?? []).filter((room) => {
-    for (let y = room.y; y < room.y + room.h; y += 1) for (let x = room.x; x < room.x + room.w; x += 1) if (distanceFromEntrance.has(pointKey({ x, y }))) return false
-    return true
+    for (let y = room.y; y < room.y + room.h; y += 1) for (let x = room.x; x < room.x + room.w; x += 1) if (!distanceFromEntrance.has(pointKey({ x, y }))) return true
+    return false
   })
   const junctions = []
   for (let y = 0; y < compound.map.height; y += 1) for (let x = 0; x < compound.map.width; x += 1) {

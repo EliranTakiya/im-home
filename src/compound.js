@@ -83,7 +83,7 @@ export function canReachEntrance(items, map = null) {
   const entranceBoundary = entranceSide(entrancePoint, width, height)
   if (!entranceBoundary) return false
   const crossY = map?.passages?.find((passage) => passage.x === 0 && passage.width === width)?.y ?? height - 6
-  const blocked = (x, y) => items.some((item) => x >= item.x && x < item.x + item.w && y >= item.y && y < item.y + item.h)
+  const blocked = (x, y) => items.some((item) => item.type==='trap' && x >= item.x && x < item.x + item.w && y >= item.y && y < item.y + item.h)
     || (map?.walls ?? []).some((wall) => x >= wall.x && x < wall.x + (wall.w ?? wall.width ?? 1) && y >= wall.y && y < wall.y + (wall.h ?? wall.height ?? 1))
   const entrance = entrancePoint
   if (blocked(entrance.x, entrance.y)) return false
@@ -315,10 +315,9 @@ export function removePassageTile(passages, x, y) {
 export function placeRoom(items, x, y, id, map = null) {
   const { width, height } = mapDimensions(map)
   const entrance = map?.entrances?.[0] ?? { x: Math.floor((width - 1) / 2), y: height - 1 }
-  const crossY = map?.passages?.find((passage) => passage.x === 0 && passage.width === width)?.y ?? height - 6
   const w = 2
   const h = 2
-  const blocksRoute = (y <= crossY && y + h > crossY) || (x <= entrance.x && x + w > entrance.x && y <= entrance.y && y + h > entrance.y)
+  const blocksRoute = x < 0 || y < 0 || (x <= entrance.x && x + w > entrance.x && y <= entrance.y && y + h > entrance.y)
   if (x + w > width || y + h > height || blocksRoute || items.some((item) => overlaps(item, x, y, w, h))) return { error: 'blocked' }
   const item = { id, type: 'room', x, y, w, h, label: 'חדר חדש' }
   const nextItems = [...items, item]
@@ -339,12 +338,10 @@ export function placeTrap(items, x, y, id, trapType = DEFAULT_TRAP_TYPE, map = n
 export function moveItem(items, id, x, y, map = null) {
   const { width, height } = mapDimensions(map)
   const entrance = map?.entrances?.[0] ?? { x: Math.floor((width - 1) / 2), y: height - 1 }
-  const crossY = map?.passages?.find((passage) => passage.x === 0 && passage.width === width)?.y ?? height - 6
   const moving = items.find((item) => item.id === id)
   if (!moving) return { error: 'missing' }
-  const blocksRoute = moving.type === 'room' && ((y <= crossY && y + moving.h > crossY) || (x <= entrance.x && x + moving.w > entrance.x && y <= entrance.y && y + moving.h > entrance.y))
   const blocksEntrance = x <= entrance.x && x + moving.w > entrance.x && y <= entrance.y && y + moving.h > entrance.y
-  const blocked = x < 0 || y < 0 || x + moving.w > width || y + moving.h > height || blocksRoute || blocksEntrance || items.some((item) => item.id !== id && overlaps(item, x, y, moving.w, moving.h))
+  const blocked = x < 0 || y < 0 || x + moving.w > width || y + moving.h > height || blocksEntrance || items.some((item) => item.id !== id && overlaps(item, x, y, moving.w, moving.h))
   if (blocked) return { error: 'blocked' }
   const nextItems = items.map((item) => item.id === id ? { ...item, x, y } : item)
   return canReachEntrance(nextItems, map) ? { items: nextItems } : { error: 'route' }
