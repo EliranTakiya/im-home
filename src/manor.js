@@ -174,7 +174,14 @@ export function buildManor(compound,img,theme) {
         lights.push([x+u,y-75])
         glow(c,u,-54,122,m.accent+'92')
       } else if(tile.room>=0 && !(tile.x===8 && tile.y===9)){
-        const prop=m.prop??(m.id==='jungle'?'plant':['books','banner','plant','chair','plant','lion'][tile.room%6])
+        const sets={
+          'slate-foundry':['chair','banner','lion'],'ember-vault':['books','chair','banner'],
+          pyramid:['lion','banner'],ice:['lion','chair'],fire:['banner','hearth'],
+          lab:['books','chair'],haunted:['chair','books','hearth'],jungle:['plant','plant','lion'],
+          prison:['banner','chair','chair'],tower:['books','plant'],castle:['lion','banner','chair']
+        }
+        const set=sets[m.id]
+        const prop=m.prop??set?.[tile.room%set.length]??(m.id==='jungle'?'plant':['books','banner','plant','chair','plant','lion'][tile.room%6])
         sprite(c,img,prop,side*32,-7,prop==='books'?92:68,side<0)
       }
     }

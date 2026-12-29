@@ -22,6 +22,7 @@ export function archiveRelics(v,storage){
 
 export const templates={
   checkpoint:{name:'תחנת ביקורת',challenge:'pattern'},choice:{name:'צומת בחירה'},
+  relic:{name:'שריד נדיר',type:'secret',hidden:true},
   chest:{name:'תיבת אספקה',loot:{item:'brass',steps:2}},
   vault:{name:'כספת נעולה',type:'chest',key:'brass',loot:{item:'tonic',steps:2}},
   key:{name:'מפתח כסף',loot:{item:'silver'}},door:{name:'דלת נעולה',key:'silver'},
@@ -35,7 +36,10 @@ export function siteFor(kind,x,y,seconds=35){
 }
 export function validSites(c,sites){
   const entrance=c.map.entrances[0]
+  const exits=sites.filter(s=>s.exit).map(s=>s.exit)
+  if(exits.some((e,i)=>[entrance,...sites,...sites.map(s=>s.to).filter(Boolean),...exits.slice(0,i)].some(p=>p.x===e.x&&p.y===e.y)))return false
   return sites.length<=24 && sites.every(s=>Object.hasOwn(templates,s.type) &&
+    (!s.challenge || ['sum','pattern','product'].includes(s.challenge)) &&
     (!s.seconds || [20,35,60].includes(s.seconds)) &&
     (!s.exit || (isWalkableTile(c,s.exit) && !c.items.some(t=>t.type==="trap"&&t.x===s.exit.x&&t.y===s.exit.y))) &&
     (!s.loot || adventureConfig.items[s.loot.item])) &&

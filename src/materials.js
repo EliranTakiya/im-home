@@ -20,6 +20,16 @@ export function inlay(c,m,n){
   }else{
     c.strokeStyle=m.accent+'66'
     c.strokeRect(4,4,56,56)
+    if(['lab','prison','fire'].includes(m.id)){
+      for(let y=10;y<60;y+=m.id==='lab'?20:10)c.strokeRect(6,y,52,2)
+    }else if(['ice','tower','ember-vault'].includes(m.id)){
+      c.beginPath()
+      c.arc(32,32,24,0,Math.PI*2)
+      c.stroke()
+    }else if(['pyramid','jungle','castle'].includes(m.id)){
+      c.strokeRect(9,9,46,46)
+      for(const x of [7,49])for(const y of [7,49])c.strokeRect(x,y,8,8)
+    }
     if(n%4===0){
       c.fillStyle=m.accent+'aa'
       c.font='30px serif'

@@ -82,6 +82,8 @@ function TrapArt({ type }) {
 function TrapDialog({ initial, available, onConfirm, onCancel, onDelete }) {
   const dialog = useRef(null)
   const [selectedItem, setDraft] = useState(initial)
+  const [category,setCategory]=useState('all')
+  const group=t=>!t.special?'classic':t.index<0?'elemental':['vortex','teleport','time','paralysis','confusion','deception'].includes(t.id)?'motion':'damage'
   const selectedTrapDefinition = ALL_TRAPS[selectedItem.trapType]
   const balance = available - spentBudget([selectedItem])
   useEffect(() => {
@@ -101,7 +103,11 @@ function TrapDialog({ initial, available, onConfirm, onCancel, onDelete }) {
     <div className="trap-columns">
       <section>
         <strong>בחירת מלכודת</strong>
-        {EDITOR_TRAPS.map(definition => <button key={definition.id} aria-pressed={definition.id === selectedItem.trapType}
+        <select aria-label="קבוצת מלכודות" value={category} onChange={e=>setCategory(e.target.value)}>
+          <option value="all">כל הסוגים</option><option value="classic">בסיס</option>
+          <option value="elemental">אש, קרח ולייזר</option><option value="motion">תנועה וזמן</option><option value="damage">נזק וקללות</option>
+        </select>
+        {EDITOR_TRAPS.filter(t=>category==='all'||group(t)===category).map(definition => <button key={definition.id} aria-pressed={definition.id === selectedItem.trapType}
           onClick={() => onSelectTrapType(definition.id)}><TrapArt type={definition.id}/>{definition.name}</button>)}
       </section>
       <section key={selectedItem.trapType}>

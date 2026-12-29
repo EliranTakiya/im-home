@@ -6,7 +6,20 @@ function Citadel({house}){
   const color=house?.theme.accent??'#99d8ff'
   const url=name=>'url(#'+key+name+')'
   const pyramid=n===4, city=n===7||n===10
-  const towers=[-3,-2,-1,0,1,2,3]
+  // Heights measured from the same ridge, with gaps for bridges and courtyards.
+  const skyline=[
+    [140,190,215,278,215,190,140],[0,122,144,178,144,122,0],
+    [195,105,235,128,126,251,112],[98,193,96,238,96,193,98],[],
+    [97,183,145,243,145,183,97],[166,112,225,176,225,112,166],
+    [84,145,113,236,113,145,84],[0,204,118,186,262,90,0],
+    [75,126,165,219,165,126,75],[190,130,130,130,130,130,190],
+    [0,0,113,271,113,0,0],[165,134,247,210,247,134,165]
+  ][n]
+  const towers=skyline.map((_,i)=>i-3).filter(i=>skyline[i+3])
+  const flat=[2,6,9,10].includes(n)
+  const crown=n===9?'M-44 0V-18H-30V-34H30V-18H44V0Z':
+    n===7?'M-38 0A38 38 0 0 1 38 0Z':
+    'M-39 0V-23H-25V-10H-9V-23H9V-10H25V-23H39V0Z'
   return <svg className="citadel" aria-hidden="true" viewBox="0 0 960 560" preserveAspectRatio="xMidYMid slice">
     <defs>
       <radialGradient id={key+'sky'} cx=".47" cy=".42" r=".66">
@@ -26,15 +39,18 @@ function Citadel({house}){
     <ellipse className="fog" cx="420" cy="300" rx="490" ry="74" fill={url('mist')}/>
     <g transform="translate(462 417)">
       {pyramid?<><path fill={url('wall')} d="M-255 0L0 -278L255 0Z"/><path fill="#171322" d="M0 -278L65 0H255Z"/><path fill={color} d="M-45 -230L0 -278L44 -230Z"/></>:towers.map(i=>{
-        const h=238-Math.abs(i)*39+((i+5)*(n+5)*17%56)
-        const roof=city?12:i===0?112:55+n*2
+        const h=skyline[i+3]
+        const roof=flat||city?12:n===1?39:i===0?112:55+n*2
         return <g key={i} transform={'translate('+i*58+' '+-h+')'}>
           <rect x="-32" width="66" height={h} fill={url('wall')}/>
-          <path d={'M-41 2L-22 '+(-roof*.37)+'L0 '+-roof+'L22 '+(-roof*.37)+'L40 2Z'} fill="#090e21" stroke={color} strokeWidth=".7"/>
-          <path d={'M0 '+-roof+'V'+(-roof-25)+'l26 5-26 6'} fill="#391f46" stroke={color} strokeWidth=".8"/>
+          <path d={flat||city?crown:'M-41 2L-22 '+(-roof*.37)+'L0 '+-roof+'L22 '+(-roof*.37)+'L40 2Z'} fill="#090e21" stroke={color} strokeWidth=".7"/>
+          {![1,2,7,9,10].includes(n)&&<path d={'M0 '+-roof+'V'+(-roof-25)+'l26 5-26 6'} fill="#391f46" stroke={color} strokeWidth=".8"/>}
           <path stroke="#060817" strokeWidth="6" d="M-37 5h75M-35 51h71M-35 130h71"/>
           <rect x="-18" y="9" width="36" height={h-24} fill={url('windows')} opacity={i%2?.56:.95}/>
         </g>})}
+      {n===2&&<g fill="#13182a" stroke={color}><path d="M-151 0L-150 -304H-121L-114 0ZM100 0L110 -263H132L140 0Z"/><path d="M-163 -303H-109M100 -265H141" strokeWidth="8"/></g>}
+      {n===3&&<circle cy="-202" r="68" stroke={color} strokeWidth="6" fill={url('mist')}/>}
+      {n===11&&<ellipse cy="-293" rx="105" ry="28" fill="none" stroke={color} strokeWidth="5"/>}
       <path fill={url('wall')} d="M-132 2V-95L0 -181L132 -95V2Z"/>
       <path fill="none" stroke="#080a17" strokeWidth="12" d="M-149 -90L0 -184L150 -90"/>
       <circle cy="-118" r="20" fill={url('light')} stroke="#0b1023" strokeWidth="6"/>

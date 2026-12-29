@@ -28,7 +28,7 @@ export default function ChallengeHouses({ progress, activeChallenge, onStart, on
   const activeHouse = activeChallenge?.visit?.outcome === 'active' && CHALLENGE_HOUSES.find((house) => house.id === activeChallenge.houseId)
 
   return <main className="challenge-houses-shell" dir="rtl">
-    <header className="challenge-houses-header"><button className="challenge-back" onClick={onBack}>← חזרה לבית</button><div><span>מסלול יחיד · שלושה מתחמים</span><h1>בתי אתגר</h1></div><span className="challenge-header-mark">I’M HOME <i>◆</i></span></header>
+    <header className="challenge-houses-header"><button className="challenge-back" onClick={onBack}>← חזרה לבית</button><div><span>מסלול יחיד · 12 מתחמים</span><h1>בתי אתגר</h1></div><span className="challenge-header-mark">I’M HOME <i>◆</i></span></header>
     {activeHouse && <div className="challenge-resume-row"><button className="challenge-resume" onClick={onContinue}>המשך ביקור פעיל · {activeHouse.title}<b>המשך ←</b></button><button className="challenge-abandon" onClick={onAbandon}>וותרו על הניסיון הפעיל</button></div>}
     <section className="challenge-houses-layout">
       <div className="challenge-house-list" aria-label="רשימת בתי האתגר">

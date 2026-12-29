@@ -51,7 +51,8 @@ export function trackAdventure(v) {
   if(!v.adventure) return v
   const site=availableSite(v)
   const waiting=atSite(v)
-  if(!site && waiting?.status==='ready' && !waiting.hidden && waiting.requires?.length && !waiting.hinted){
+  if(!site && waiting?.status==='ready' && !v.pendingAction && waiting.requires?.length && !waiting.hinted){
+    waiting.hidden=false
     waiting.hinted=true
     log(v,'locked','נדרשת השלמה של '+v.adventure.sites.filter(s=>waiting.requires.includes(s.id)).map(s=>s.name).join(', '),waiting)
   }

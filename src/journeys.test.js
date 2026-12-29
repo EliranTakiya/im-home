@@ -40,3 +40,18 @@ for(const house of CHALLENGE_HOUSES){
   })
   progress=recordChallengeAttempt(progress,house.id,{id:house.id,outcome:'completed',minimumSteps:1,guest:{health:100,stepsTaken:1,damageTaken:0},perks:{selections:{owner:[],guest:[]}}}).progress
 }
+
+import {siteFor} from './expedition.js'
+import {createChallengeCompound} from './challenges/houses.js'
+test('editor rejects conflicting shortcuts and accepts gated loot and directional doors',()=>{
+  const c=createChallengeCompound('beginner-house')
+  const room=siteFor('room',9,7)
+  const box={...siteFor('chest',1,2),requires:[room.id],hidden:true}
+  const door={...siteFor('door',10,8),to:{x:10,y:9}}
+  const sites=[room,box,door,siteFor('key',9,10),siteFor('relic',14,6)]
+  assert.ok(validSites(c,sites))
+  assert.equal(validSites(c,sites.slice(1)),false)
+  for(const exit of [box,door.to,{x:12,y:0},c.map.entrances[0]]){
+    assert.equal(validSites(c,[...sites,{...siteFor('secret',2,3),exit}]),false)
+  }
+})

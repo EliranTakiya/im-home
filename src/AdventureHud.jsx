@@ -38,7 +38,7 @@ function Encounter({site,visit,compound,act}) {
   if(availableSite(visit)!==site) return null
   if(site.type==='secret') return <div className="adv-secret"><h3>✦ {site.name}</h3><p>מצאתם שריד נדיר. אספו אותו ובחרו כיצד להמשיך.</p>
     <button onClick={()=>send('stay')}>הישארו כאן</button>
-    {site.exit && <button disabled={compound.items.some(t=>t.x===site.exit.x&&t.y===site.exit.y)} onClick={()=>send('pass')}>מעבר סודי אל {coordinate(site.exit)}</button>}</div>
+    {site.exit && <button disabled={compound.items.some(t=>t.type==="trap"&&t.x===site.exit.x&&t.y===site.exit.y)} onClick={()=>send('pass')}>מעבר סודי אל {coordinate(site.exit)}</button>}</div>
   if(site.loot || site.type==='door'){
     const key=adventureConfig.items[site.key]
     return <>
