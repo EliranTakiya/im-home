@@ -2,7 +2,7 @@ import Citadel from './Citadel.jsx'
 import {challengeAchievementStats} from './challenges/progress.js'
 import { useCallback, useEffect, useState } from 'react'
 import Builder from './Builder.jsx'
-import VisitGame from './VisitGame.jsx'
+import {lazy,Suspense} from 'react'
 import PerkSelection from './PerkSelection.jsx'
 import EquipmentSelection from './EquipmentSelection.jsx'
 import VisitSelection from './VisitSelection.jsx'
@@ -25,6 +25,8 @@ import './App.css'
 import './CommandCenter.css'
 import './VisitNavigation.css'
 import './PhysicalButtons.css'
+
+const VisitGame=lazy(()=>import('./VisitGame.jsx'))
 
 function HomeMark() {
   return (
@@ -266,7 +268,9 @@ function App() {
       <Builder onHome={() => setScreen('home')} />
     </div>
     {visit && <div style={{ display: screen === 'visit' ? 'block' : 'none' }} aria-hidden={screen !== 'visit'}>
-      <VisitGame key={visit.session.id} compound={visit.compound} initialVisit={visit.session} onHome={returnHome} onRestart={restartVisit} isActive={screen === 'visit'} />
+      <Suspense fallback={<p role="status">טוענים את הבית…</p>}>
+        <VisitGame key={visit.session.id} compound={visit.compound} initialVisit={visit.session} onHome={returnHome} onRestart={restartVisit} isActive={screen === 'visit'} />
+      </Suspense>
     </div>}
     {screen === 'visit-selection' && <VisitSelection mode="visit" onBack={() => setScreen('home')} />}
     {screen === 'challenge-selection' && <VisitSelection mode="challenge" progress={challengeProgress} activeChallenge={activeChallenge} onChallenge={beginChallenge} onContinueChallenge={continueChallenge} onAbandonChallenge={abandonChallenge} onBack={() => setScreen('home')} />}
@@ -276,7 +280,9 @@ function App() {
     {screen === 'challenge-equipment' && challengeDraft && <EquipmentSelection stepLabel="שלב 5 מתוך 7" continueLabel="שמרו ציוד והמשיכו לסיכום" onStart={selectChallengeEquipment} onCancel={() => setScreen('challenge-perks')} />}
     {screen === 'challenge-summary' && challengeDraft && <ChallengeSummary draft={challengeDraft} house={getChallengeHouse(challengeDraft.houseId)} onBack={() => setScreen('challenge-equipment')} onStart={startChallengeWithEquipment} />}
     {activeChallenge && <div style={{ display: screen === 'challenge-visit' ? 'block' : 'none' }} aria-hidden={screen !== 'challenge-visit'}>
-      <VisitGame key={activeChallenge.visit.id} compound={activeChallenge.compound} initialVisit={activeChallenge.visit} challengeHouse={getChallengeHouse(activeChallenge.houseId)} onHome={leaveChallenge} onRestart={restartChallenge} onChallengeResult={finishChallengeAttempt} isActive={screen === 'challenge-visit'} />
+      <Suspense fallback={<p role="status">טוענים את הבית…</p>}>
+        <VisitGame key={activeChallenge.visit.id} compound={activeChallenge.compound} initialVisit={activeChallenge.visit} challengeHouse={getChallengeHouse(activeChallenge.houseId)} onHome={leaveChallenge} onRestart={restartChallenge} onChallengeResult={finishChallengeAttempt} isActive={screen === 'challenge-visit'} />
+      </Suspense>
     </div>}
     {screen === 'perks' && visitDraft && <PerkSelection key={visitDraft.id} visitId={visitDraft.id} onStart={continueToEquipment} onCancel={cancelVisitDraft} />}
     {screen === 'equipment' && visitDraft && <EquipmentSelection onStart={startVisitWithEquipment} onCancel={() => setScreen('perks')} startError={visitSaveError} />}

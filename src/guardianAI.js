@@ -1,7 +1,7 @@
 import { findShortestPath, isWalkableTile } from './navigation.js'
 import { createTrapData } from './traps.js'
 import { hostPerkAvailability } from './perkEffects.js'
-import { createVisitTrapPlacement } from './trapPlacement.js'
+import { createVisitTrapPlacement, reservedSite } from './trapPlacement.js'
 
 export const GUARDIAN_DIFFICULTIES = Object.freeze({
   easy: Object.freeze({ label: 'קל', appearanceChance: 0.42, entryMin: 0.28, entryMax: 0.78, stayMinSeconds: 9, stayMaxSeconds: 17, routeLookahead: 2, controlHealth: 28, actionChance: 0.42, trapLimit: 1, trapChance: 0.38 }),
@@ -102,7 +102,7 @@ function decidePerk(guardian, compound, visit, now) {
     const destination = visit.stage === 'outbound' ? visit.target : visit.entrance
     const path = findShortestPath(compound, visit.guest.position, destination, visit)
     const occupied = (point) => compound.items.some((item) => point.x >= item.x && point.x < item.x + item.w && point.y >= item.y && point.y < item.y + item.h)
-    const candidates = path.slice(2, Math.min(path.length - 1, profile.routeLookahead + 2)).filter((point) => isWalkableTile(compound, point, visit) && !occupied(point) && (point.x !== visit.guest.position.x || point.y !== visit.guest.position.y))
+    const candidates = path.slice(2, Math.min(path.length - 1, profile.routeLookahead + 2)).filter((point) => isWalkableTile(compound, point, visit) && !reservedSite(compound,point) && !occupied(point) && (point.x !== visit.guest.position.x || point.y !== visit.guest.position.y))
     if (candidates.length) {
       const point = candidates[Math.min(candidates.length - 1, Math.floor(roll('trap-tile') * candidates.length))]
       const trapType = guardian.difficulty === 'hard' && roll('trap-kind') > 0.5 ? 'gas' : guardian.difficulty === 'normal' && roll('trap-kind') > 0.65 ? 'floor' : 'electric'

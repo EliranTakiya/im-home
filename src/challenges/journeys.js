@@ -19,6 +19,12 @@ const routes={
 }
 
 export function prepareJourney(c,house){
+  // Legacy trap centers outside the walkable footprint. Only migrate fresh visits.
+  const anchors={'b-gas':[11,8],'a-electric-south':[8,8],'e-floor-west':[2,5],
+    'e-floor-south':[3,9],'e-electric-center':[10,6],'e-door-east':[17,5]}
+  for(const t of c.items){
+    if(t.type==='trap' && anchors[t.id]) [t.x,t.y]=anchors[t.id]
+  }
   const sites=routes[house.id].split(' ').map(token=>{
     const [kind,coords]=token.split(':')
     const [x,y,u,v]=coords.split(',').map(Number)

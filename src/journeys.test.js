@@ -4,8 +4,8 @@ import {CHALLENGE_HOUSES} from './challenges/houses.js'
 import {createChallengeProgress,recordChallengeAttempt,saveActiveChallenge,loadActiveChallenge} from './challenges/progress.js'
 import {selectChallengeVisitTarget} from './visitSelection.js'
 import {createChallengeVisit} from './challengeVisit.js'
-import {advanceVisit,resolvePendingTrap} from './visitEngine.js'
-import {findShortestPath,listReachableDestinationCandidates} from './navigation.js'
+import {createVisit,advanceVisit,resolvePendingTrap} from './visitEngine.js'
+import {isWalkableTile,findShortestPath,listReachableDestinationCandidates} from './navigation.js'
 import {validSites} from './expedition.js'
 
 let progress=createChallengeProgress()
@@ -13,6 +13,9 @@ for(const house of CHALLENGE_HOUSES){
   const target=selectChallengeVisitTarget(progress,house.id)
   test(house.id+' public journey, dependencies, save and round trip',()=>{
     const c=target.compound,sites=c.map.adventureSites
+    const traps=c.items.filter(t=>t.type==='trap')
+    assert.ok(traps.every(t=>isWalkableTile(c,t)))
+    assert.equal(new Set(traps.map(t=>t.x+','+t.y)).size,traps.length)
     assert.ok(validSites(c,sites))
     const boxes=sites.filter(s=>s.type==='chest')
     assert.ok(Math.abs(boxes[0].x-boxes[1].x)>8)
@@ -31,6 +34,7 @@ for(const house of CHALLENGE_HOUSES){
     if(house.order>=4) safe.map.walls.push(...c.items.filter(i=>i.type==='trap'))
     for(const site of sites) assert.ok(findShortestPath(safe,visit.entrance,site,visit).length)
     for(const {point,steps} of listReachableDestinationCandidates(c)){
+      assert.equal(steps,2*(findShortestPath(c,visit.entrance,point).length-1))
       const path=findShortestPath(safe,visit.entrance,point,visit)
       assert.ok(path.length && 2*(path.length-1)<=Math.ceil(1.5*steps),JSON.stringify(point))
     }
@@ -53,5 +57,48 @@ test('editor rejects conflicting shortcuts and accepts gated loot and directiona
   assert.equal(validSites(c,sites.slice(1)),false)
   for(const exit of [box,door.to,{x:12,y:0},c.map.entrances[0]]){
     assert.equal(validSites(c,[...sites,{...siteFor('secret',2,3),exit}]),false)
+  }
+})
+
+import {evaluateGuardian,createGuardianState} from './guardianAI.js'
+import {applySelectedPerkEffect} from './perkEffects.js'
+import {PERK_CATALOG} from './perks.js'
+test('guardian matrix and one blocked input across challenge reload',()=>{
+  for(const house of CHALLENGE_HOUSES){
+    const target=selectChallengeVisitTarget(progress,house.id)
+    const c=target.compound
+    for(const difficulty of ['easy','normal','hard']){
+      const visit=createVisit(c,{id:house.id+difficulty,visitType:'challenge',houseId:house.id,mapSource:'challenge-catalog',ownerMode:'ai',perkSelection:{owner:house.guardianPerks}})
+      visit.guardian=createGuardianState(visit.id,difficulty)
+      const present={...createGuardianState(visit.id,difficulty),phase:'present',retreatAt:40000}
+      const decision=evaluateGuardian(present,c,visit,{now:1000})
+      if(decision.action?.perkId) assert.ok(house.guardianPerks.includes(decision.action.perkId))
+      assert.equal(evaluateGuardian(decision.guardian,c,visit,{now:1100}).action,null)
+      if(!house.guardianPerks.includes('spectator-control'))continue
+      const perk=PERK_CATALOG.find(p=>p.id==='spectator-control')
+      const stopped=applySelectedPerkEffect(visit,perk,{activationId:'pause',now:1100})
+      assert.ok(stopped.ok)
+      let data
+      const store={getItem:()=>data,setItem:(_,v)=>{data=v}}
+      assert.ok(saveActiveChallenge({...target,visit:stopped.visit},store))
+      const restored=loadActiveChallenge(store).visit
+      assert.equal(restored.spectator.energy,25)
+      const blocked=advanceVisit(c,restored,'forward')
+      assert.deepEqual(blocked.guest.position,visit.entrance)
+      assert.equal(blocked.guest.stepsTaken,1)
+      assert.equal(blocked.spectator.blockedMovePending,false)
+      assert.equal(advanceVisit(c,blocked,'forward').guest.stepsTaken,2)
+    }
+  }
+})
+
+import {createVisitTrapPlacement} from './trapPlacement.js'
+test('runtime placement preserves sites, both door ends and shortcut exits',()=>{
+  const target=selectChallengeVisitTarget(progress,'advanced-house')
+  const v=createChallengeVisit(target,{difficulty:'normal'})
+  for(const s of v.adventure.sites){
+    for(const p of [s,s.exit,s.to].filter(Boolean)){
+      assert.equal(createVisitTrapPlacement(target.compound,v,p).error,'reserved-tile')
+    }
   }
 })

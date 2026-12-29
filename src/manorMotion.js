@@ -54,11 +54,13 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
     previousView=null
   })
   observer.observe(canvas)
+  const motion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
   function draw(t){
     request=requestAnimationFrame(draw)
     const minimum=budget(t)
     if(t-last<minimum || !canvas.width || !canvas.height) return
-    const quality=minimum>15 || document.documentElement?.dataset?.detail==='low' ? .5 : 1
+    const quiet=motion?.matches || document.documentElement?.dataset?.motion==='reduced'
+    const quality=quiet || minimum>15 || document.documentElement?.dataset?.detail==='low' ? .5 : 1
     const dt=Math.min(64,t-last)
     last=t
     const next=read()
@@ -81,6 +83,7 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
         }
       }
       observeSites(visit.adventure,next.visit.adventure,changes,t)
+      for(const [id,time] of changes) if(t-time>800)changes.delete(id)
       const hit=protectionSince(next.visit,visit.adventure?.journal.length??0)
       if(hit){flash=hit;flashAt=t}
       visit=next.visit
@@ -154,11 +157,12 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
         c.strokeStyle=site.status==='done'?'#55ebbd':'#fa8659'
         c.lineWidth=5
         c.beginPath()
-        c.moveTo(-27,14)
-        c.lineTo(27,-14)
+        c.moveTo(-27,site.x===site.to.x?-14:14)
+        c.lineTo(27,site.x===site.to.x?14:-14)
         c.stroke()
       } else c.translate(x+31,y-14)
-      drawSite(c,site,t-(changes.get(site.id)??-Infinity),t,quality)
+      if(site.to && site.x===site.to.x)c.scale(-1,1)
+      drawSite(c,site,quiet?Infinity:t-(changes.get(site.id)??-Infinity),t,quality)
       c.fillStyle='#181423'
       c.strokeStyle=site.status==='done'?'#75e3bd':'#ffdc8a'
       c.lineWidth=2

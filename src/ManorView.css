@@ -169,3 +169,9 @@
 @media(prefers-reduced-motion:no-preference){
   .visit-shell .visit-trap-triggered[style*="--spin"]{animation:runeImpact .55s ease-out}
 }
+
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-detail=low]):not([data-motion=reduced]) .visit-shell .adventure-marker[data-state=done]{animation:claim-light .6s ease-out}
+}
+@keyframes claim-light{35%{filter:brightness(1.8) drop-shadow(0 0 6px #ffda76);scale:1.22}}
+html:is([data-detail=low],[data-motion=reduced]) .visit-shell .visit-trap-triggered[style*="--spin"]{animation:none}

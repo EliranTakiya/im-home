@@ -53,7 +53,22 @@ export function drawSite(c,site,elapsed,t,quality){
   if(progress>=1)return
   c.save()
   c.globalAlpha=1-progress
-  const tint=site.type==='secret'?'#c696ff':'#ffdc89'
+  const tint=({secret:'#c696ff',event:'#76ffd3',key:'#ace8ff',room:'#ffa354',timed:'#ffa354'})[site.type]??'#ffdc89'
+  c.strokeStyle=tint
+  c.lineWidth=3
+  c.beginPath()
+  if(site.type==='key'){
+    c.arc(0,-26-progress*40,7,0,Math.PI*2)
+    c.moveTo(0,-19-progress*40)
+    c.lineTo(0,-4-progress*40)
+    c.lineTo(6,-4-progress*40)
+  }else if(site.type==='event'){
+    for(let i=-1;i<=1;i++){
+      c.moveTo(-35,i*12-progress*24)
+      c.quadraticCurveTo(0,i*10+20-progress*24,40,i*8-progress*42)
+    }
+  }else c.ellipse(0,0,22+35*progress,14+24*progress,0,0,Math.PI*2)
+  c.stroke()
   glow(c,0,-progress*20,58,tint+'aa')
   c.fillStyle=tint
   for(let n=0;n<12*quality;n++)c.fillRect(Math.cos(n*7)*progress*40,-progress*(32+n*5),3,5)

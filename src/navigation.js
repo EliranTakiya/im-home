@@ -149,16 +149,34 @@ export function selectCompoundTarget(compound, entrance = entranceOf(compound)) 
   return farthest?.point ?? entrance
 }
 
+// Static walkable edges are symmetric. Traverse once per endpoint, keeping
+// the original row-major candidate order and the exact round-trip distance.
+function staticDistances(compound,start){
+  const distances=new Map()
+  if(!isWalkableTile(compound,start))return distances
+  distances.set(pointKey(start),0)
+  const queue=[start]
+  for(const p of queue){
+    for(const q of walkableNeighbors(compound,p)){
+      if(distances.has(pointKey(q)))continue
+      distances.set(pointKey(q),distances.get(pointKey(p))+1)
+      queue.push(q)
+    }
+  }
+  return distances
+}
+
 export function listReachableDestinationCandidates(compound, entrance = entranceOf(compound)) {
   const exit = exitOf(compound)
   const traps = new Set(compound.items.filter((item) => item.type === 'trap').map((item) => pointKey(item)))
   const candidates = []
+  const from=staticDistances(compound,entrance)
+  const back=pointKey(exit)===pointKey(entrance)?from:staticDistances(compound,exit)
   for (let y = 0; y < (compound.map.height ?? MAP_ROWS); y += 1) for (let x = 0; x < (compound.map.width ?? MAP_COLS); x += 1) {
     const point = { x, y }
     if (pointKey(point) === pointKey(entrance) || traps.has(pointKey(point)) || !isWalkableTile(compound, point)) continue
-    const outbound = findShortestPath(compound, entrance, point)
-    const returning = findShortestPath(compound, point, exit)
-    if (outbound.length && returning.length) candidates.push({ point, steps: outbound.length - 1 + returning.length - 1 })
+    const steps=from.get(pointKey(point))+back.get(pointKey(point))
+    if(Number.isFinite(steps)) candidates.push({point,steps})
   }
   return candidates
 }
