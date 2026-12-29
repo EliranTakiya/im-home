@@ -1,3 +1,4 @@
+import {runes} from './runes.js'
 import {specials} from './specialTraps.js'
 import { equipmentDetectsTrap } from './equipment.js'
 import { glow, project, sprite } from './manor.js'
@@ -52,8 +53,25 @@ export function paintTrap(c,img,trap,visual,t,quality){
       c.translate(0,-lift*(index%5)*4)
       c.rotate(lift*(index%2?1:-1)*(.12+index*.04))
     }
-    c.fillText(specials[type].glyph,0,10-25*lift)
-    for(let i=-2;i<=2;i++){
+    if(runes[type]){
+      c.save()
+      c.translate(0,-25*lift)
+      c.scale(1.38,1.38)
+      c.stroke(path(runes[type]))
+      c.restore()
+      if(burst && quality===1){
+        c.save()
+        c.globalAlpha=burst
+        const count=3+index%6
+        for(let i=0;i<count;i++){
+          c.rotate(Math.PI*2/count)
+          const reach=18+(1-burst)*(30+index)
+          c.fillRect(reach,-2,4+index%5,3)
+        }
+        c.restore()
+      }
+    }else c.fillText(specials[type].glyph,0,10-25*lift)
+    for(let i=-2;(!runes[type]||burst>0)&&i<=2;i++){
       c.beginPath()
       c.moveTo(i*14,8)
       c.lineTo(type==='laser'?-i*14:i*17,-8-lift*(type==='fire'?55+15*Math.sin(t+i):42))

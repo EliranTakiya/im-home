@@ -45,3 +45,8 @@ test('curse and poison consume one amplification and exactly two following ticks
   assert.equal(v.guest.damageTaken,12)
   assert.ok(!v.guest.curse && !v.guest.poison)
 })
+
+import {runes} from './runes.js'
+test('every added hazard has its own engraving',()=>{
+  assert.equal(new Set(hazards.map(([id])=>runes[id]).filter(Boolean)).size,17)
+})

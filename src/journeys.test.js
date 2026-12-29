@@ -102,3 +102,43 @@ test('runtime placement preserves sites, both door ends and shortcut exits',()=>
     }
   }
 })
+
+import {interact,trackAdventure,availableSite} from './adventure.js'
+test('all twelve plans can redeem each optional station once and restore the inventory',()=>{
+  for(const h of CHALLENGE_HOUSES){
+    const target=selectChallengeVisitTarget(progress,h.id), c=target.compound
+    let v=createChallengeVisit(target,{id:'quest-'+h.id,difficulty:h.guardianDifficulty})
+    // Isolate dependencies from movement. The route tests separately walk the board.
+    const take=(type,value)=>{
+      const site=availableSite(v)
+      assert.ok(site,h.id)
+      const action={id:site.id,attempt:site.attempts,type,value}
+      const next=interact(c,v,action,10)
+      assert.notEqual(next,v,h.id+' '+site.id)
+      if(['open','reward','stay'].includes(type))assert.equal(interact(c,next,action,20),next)
+      v=next
+    }
+    for(const kind of ['checkpoint','choice','room','timed','key','door','chest','secret','event']){
+      for(const site of v.adventure.sites.filter(s=>s.type===kind)){
+        v.guest.position={x:site.x,y:site.y}
+        trackAdventure(v)
+        if(site.puzzle){
+          take('start')
+          take('answer',site.puzzle.answer)
+          take('reward','walk')
+        }else if(kind==='choice')take('reward','careful')
+        else if(kind==='secret')take('stay')
+        else if(kind!=='event')take('open')
+      }
+    }
+    assert.ok(v.adventure.sites.every(s=>s.status==='done'),h.id)
+    let data
+    const store={getItem:()=>data,setItem:(_,x)=>{data=x}}
+    assert.ok(saveActiveChallenge({...target,visit:v},store))
+    const restored=loadActiveChallenge(store).visit
+    assert.deepEqual(restored.adventure,v.adventure)
+    assert.equal(restored.adventure.inventory.items.silver.quantity,1)
+    assert.equal(restored.adventure.inventory.items.brass.quantity,0)
+    assert.equal(restored.adventure.inventory.items.tonic.quantity,1)
+  }
+})

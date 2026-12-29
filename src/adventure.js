@@ -6,7 +6,7 @@ import {findShortestPath} from './navigation.js'
 
 function log(v,type,text,site,details={}) {
   const a=v.adventure
-  const event={id:a.journal.length+1,type,text,site:site?.id,step:v.guest.stepsTaken,...details}
+  const event={id:a.journal.length+1,type,text,...(site?.id?{site:site.id}:{}),step:v.guest.stepsTaken,...details}
   a.journal.push(event)
   a.notice=event
 }

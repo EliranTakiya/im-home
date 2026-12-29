@@ -1,3 +1,4 @@
+import {runes} from './runes.js'
 import ExpeditionEditor from './ExpeditionEditor.jsx'
 import {validSites,safeExpedition} from './expedition.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -68,6 +69,7 @@ function CompoundMap({ items, passages, map, tool, moveId, onCellClick, onItemCl
 }
 
 function TrapArt({ type }) {
+  if(runes[type])return <svg className="trap-art" aria-hidden="true" viewBox="-16 -16 32 32"><path d={runes[type]} fill="none" stroke="currentColor" strokeWidth="2"/></svg>
   const paths = {
     electric: 'M57 7 21 55H46L37 93 80 39H53Z',
     floor: 'M8 49 34 35 46 65 20 79Z M92 49 66 35 54 65 80 79Z M50 7V39 M38 27 50 39 62 27',

@@ -13,7 +13,8 @@ const coordinate=p=>String.fromCharCode(65+p.x)+(p.y+1)
 
 export function SiteMarker({sites,x,y}) {
   const s=sites.find(p=>!p.hidden && p.x===x && p.y===y)
-  return s && <span className="adventure-marker" data-state={s.status} data-site={s.type} title={s.name}>{siteGlyph(s)}</span>
+  const edge=s?.to?{left:(50+50*(s.to.x-x))+'%',top:(50+50*(s.to.y-y))+'%',transform:'translate(-50%,-50%)'}:undefined
+  return s && <span style={edge} className="adventure-marker" data-state={s.status} data-site={s.type} title={s.name}>{siteGlyph(s)}</span>
 }
 
 function Countdown({site,act}){

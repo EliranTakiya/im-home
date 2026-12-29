@@ -1,3 +1,5 @@
+import Rune from './Rune.jsx'
+import Seal from './Seal.jsx'
 import {journalCue,stepCue} from './cues.js'
 import {styles} from './appearance.js'
 import {movementBlocked} from './compassFeedback.js'
@@ -73,7 +75,7 @@ function OriginalMap({ compound, visit, decor = [], material = '', guardian = nu
           {entrance && <span className="visit-entrance-label">כניסה</span>}
           {decoration && <span className="visit-decor" title={decoration.label} aria-hidden="true">{decoration.glyph}</span>}
           {visit.adventure && <SiteMarker sites={visit.adventure.sites} x={x} y={y} />}
-          {discovered && <span className={`visit-trap visit-trap-${trap.trapType} ${triggered ? 'visit-trap-triggered' : ''}`} style={trapStyle(ALL_TRAPS[trap.trapType])} title={ALL_TRAPS[trap.trapType]?.name}>{trapColors[trap.trapType]??ALL_TRAPS[trap.trapType]?.glyph}</span>}
+          {discovered && <span className={`visit-trap visit-trap-${trap.trapType} ${triggered ? 'visit-trap-triggered' : ''}`} style={trapStyle(ALL_TRAPS[trap.trapType])} title={ALL_TRAPS[trap.trapType]?.name}><Rune type={trap.trapType} fallback={trapColors[trap.trapType]??ALL_TRAPS[trap.trapType]?.glyph}/></span>}
         </div>
       })}
       <div className="visit-guest-layer" aria-hidden="true">
@@ -137,11 +139,11 @@ function TrapDecisionDialog({ trap, tools, actionKind, disabled, onResolve }) {
   return <div className="trap-decision-backdrop" role="presentation">
     <section className="trap-decision-dialog" role="dialog" aria-modal="true" aria-labelledby="trap-decision-title" aria-describedby="trap-decision-description">
       <div className="trap-decision-eyebrow">{isAutomatic ? 'המלכודת עומדת לפעול' : 'המלכודת ממתינה להפעלה'}</div>
-      <div className="trap-decision-title-row"><span className={`decision-trap-icon trap-kind-${trap.trapType}`} aria-hidden="true">{trapGlyph}</span><div><h2 id="trap-decision-title">{trap.name}</h2><span>{ALL_TRAPS[trap.trapType]?.name ?? 'מלכודת'}</span></div></div>
+      <div className="trap-decision-title-row"><span className={`decision-trap-icon trap-kind-${trap.trapType}`} aria-hidden="true"><Rune type={trap.trapType} fallback={trapGlyph}/></span><div><h2 id="trap-decision-title">{trap.name}</h2><span>{ALL_TRAPS[trap.trapType]?.name ?? 'מלכודת'}</span></div></div>
       <div className="trap-decision-content"><p id="trap-decision-description" className="trap-decision-description">{trap.description || 'האורח נתקל במלכודת במתחם.'}</p>
-      {tool && <div className="decision-tool-card"><span className="decision-tool-icon" aria-hidden="true">{toolIcons[tool.id] ?? EQUIPMENT_CATALOG[tool.id]?.icon ?? '🔧'}</span><div className="decision-tool-copy"><b>{EQUIPMENT_CATALOG[tool.id]?.name ?? tool.id}</b><span>{tool.usesRemaining} שימושים נותרו בביקור</span><small>{describeToolImpact(tool)}</small></div></div>}</div>
+      {tool && <div className="decision-tool-card"><span className="decision-tool-icon" aria-hidden="true">{toolIcons[tool.id] ?? <Seal id={tool.id}/>}</span><div className="decision-tool-copy"><b>{EQUIPMENT_CATALOG[tool.id]?.name ?? tool.id}</b><span>{tool.usesRemaining} שימושים נותרו בביקור</span><small>{describeToolImpact(tool)}</small></div></div>}</div>
       <div className="trap-decision-actions">
-        {tool && <button data-sound="gameplay" className="decision-use-tool" autoFocus disabled={disabled} onClick={() => onResolve(true, tool.id)}><span>{toolIcons[tool.id] ?? EQUIPMENT_CATALOG[tool.id]?.icon ?? '🔧'}</span>השתמש בכלי</button>}
+        {tool && <button data-sound="gameplay" className="decision-use-tool" autoFocus disabled={disabled} onClick={() => onResolve(true, tool.id)}><span>{toolIcons[tool.id] ?? <Seal id={tool.id}/>}</span>השתמש בכלי</button>}
         <button data-sound="gameplay" className="decision-continue" autoFocus={!tool} disabled={disabled} onClick={() => onResolve(true)}>{tool ? 'המשך ללא כלי' : 'הפעל מלכודת'}</button>
         {!isAutomatic && <button className="decision-skip" disabled={disabled} onClick={() => onResolve(false)}>דלג על ההפעלה</button>}
       </div>
