@@ -1,3 +1,5 @@
+import {advanced} from './advancedScore.js'
+import {ready} from './treasures.js'
 import {hazardImpact} from './hazards.js'
 import {specialImpact} from './specialTraps.js'
 import {startAdventure, trackAdventure, absorbTrap, protect} from './adventure.js'
@@ -93,7 +95,9 @@ export function calculateVisitScore(visit) {
   const equipmentUses = Object.values(visit.equipment?.tools ?? {}).reduce((sum, tool) => sum + new Set((tool.uses ?? []).map((usage) => usage.actionId)).size, 0)
   const equipment = Math.min(200, equipmentUses * 50)
   const completion = visit.outcome === 'completed' ? 500 : 0
-  return { total: efficiency + survival + handledTraps + equipment + completion, efficiency, survival, handledTraps, equipment, completion }
+  const total=efficiency+survival+handledTraps+equipment+completion
+  const details=advanced(visit)
+  return {total:details?Math.max(0,total+details.bonus):total,efficiency,survival,handledTraps,equipment,completion,...(details?{details}:{})}
 }
 
 function applyDamage(visit, damage, source, trap) {
@@ -113,9 +117,28 @@ function applyDamage(visit, damage, source, trap) {
     return 0
   }
   if (trap && absorbTrap(visit,actualDamage)) return 0
+  if(visit.medallion){
+    const saved=Math.min(actualDamage,visit.medallion)
+    visit.medallion=0
+    event(visit,'skill','המדליון ספג '+saved+' נזק',trap.id)
+    return applyDamage(visit,actualDamage-saved,source,trap)
+  }
+  if(visit.skill?.armor){
+    const saved=Math.min(actualDamage,visit.skill.armor)
+    visit.skill.armor=0
+    event(visit,'skill','מומחה מלכודות ספג '+saved+' נזק',trap.id)
+    damage=actualDamage-saved
+    if(!damage)return 0
+    return applyDamage(visit,damage,source,trap)
+  }
   guest.health -= actualDamage
   guest.damageTaken += actualDamage
   event(visit, 'damage', `${trap.name}: ${actualDamage} נזק. נותרו ${guest.health} נקודות חיים.`, trap.id, { amount: actualDamage, source, healthAfter: guest.health })
+  if(guest.health===0&&ready(visit,'t1')){
+    visit.relics.spent.push('t1')
+    guest.health=10
+    event(visit,'relic','לב האלמוות השיב עשרה חיים',trap.id)
+  }
   if (guest.health === 0) {
     visit.outcome = 'dead'
     guest.status = 'הביקור הסתיים'
@@ -232,7 +255,7 @@ function trapAt(compound, point) { return compound.items.find((item) => item.typ
 
 function gasTrapsAt(compound, point, visit) {
   return compound.items.filter((item) => {
-    if (item.type !== 'trap' || item.trapType !== 'gas' || visit.trapStates[item.id]?.triggered) return false
+    if (item.type !== 'trap' || item.trapType !== 'gas' || visit.trapStates[item.id]?.ignored || visit.trapStates[item.id]?.triggered) return false
     return Math.max(Math.abs(item.x - point.x), Math.abs(item.y - point.y)) <= (item.effect?.radius ?? 1)
   })
 }

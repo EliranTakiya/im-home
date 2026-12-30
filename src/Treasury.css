@@ -1,0 +1,17 @@
+.treasury{box-sizing:border-box;width:min(90vw,920px);max-height:90dvh;background:radial-gradient(ellipse at top,#352d48,#0a1225);color:#ffedc8;border:1px solid #c49754;border-radius:18px;overscroll-behavior:contain;font:17px/1.5 system-ui}
+.treasury::backdrop{background:#030513cd}
+.treasury header{position:sticky;top:0;background:#111327;z-index:2;font-size:20px;padding:5px}
+.treasury :is(button,select,input),button.treasury-open{min-height:44px;color:#ffe4a6;background:#16162c;border:1px solid #c39856;font:inherit;border-radius:10px;padding:6px 12px;max-width:100%;margin:3px}
+.treasury button:disabled{color:#9893ac;border-color:#373453}
+.treasury .gems{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.gems b,.treasury article strong{display:block;font-size:38px;color:inherit;text-shadow:0 0 14px #efb45588}
+.treasury article{padding:12px;border:1px solid #927347}
+.gems small{display:block}
+.treasury button:focus-visible,.treasury button:enabled:hover{outline:2px solid #ffd58a}
+.treasure-plinth{color:#fddb88;position:absolute;bottom:10%;left:20%;background:#130f26;border-bottom:3px solid #cd944e;pointer-events:none}
+
+.equipment-families .treasury-open{flex:none;font-size:14px;min-height:36px;margin:0}
+
+.treasury summary{display:list-item;cursor:pointer;min-height:44px;line-height:1.5;padding:8px 0}
+.treasury article{scroll-margin-top:62px}
+@media(max-height:480px){.treasury header{position:static}.treasury article{scroll-margin-top:0}.treasury article strong{display:inline-block}}

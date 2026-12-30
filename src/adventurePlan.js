@@ -1,3 +1,4 @@
+import {adultSite} from './puzzleActions.js'
 import {findShortestPath} from './navigation.js'
 import {adventureConfig as config} from './adventureConfig.js'
 
@@ -66,10 +67,11 @@ export function validatePlan(compound,visit,sites) {
 
 export function createPlan(compound,visit) {
   const draw=randomStream(visit.id)
+  const taken=new Set(compound.puzzleContext?.recentPuzzles??[])
   const sites=(compound.map.adventureSites??config.sites).map(def=>{
     return {...structuredClone(def),status:'ready',attempts:0,limit:def.limit??config.attempts,
-      puzzle:def.challenge?generators[def.challenge](draw):null,
-      rewards:structuredClone(config.rewards[def.type]??(def.challenge?config.rewards.checkpoint:[]))}
+      ...(def.adult&&def.challenge?adultSite({...def,level:compound.puzzleContext?.level??def.level},draw,taken):{puzzle:def.challenge?generators[def.challenge](draw):null}),
+      rewards:structuredClone(config.rewards[def.type]??(def.challenge?config.rewards.checkpoint:[])).map(r=>r.id==='walk'&&def.adult?{...r,steps:def.prize??r.steps}:r)}
   })
   return validatePlan(compound,visit,sites).length ? [] : sites
 }

@@ -1,3 +1,4 @@
+import Treasury from './Treasury.jsx'
 import Citadel from './Citadel.jsx'
 import {archiveKey} from './expedition.js'
 import {loadEquipmentStore} from './equipment.js'
@@ -34,7 +35,7 @@ function Achievements({ progress }) {
   const wins=progress.history.filter(a=>a.outcome==='completed').length
   return <section className="selection-achievements" aria-label="הישגי השחקן">
     <div className="repute">
-      <h2>ספר המסע</h2><b>{wins} ניצחונות מתוך {stats.totalAttempts} ניסיונות</b>
+      <h2>ספר המסע</h2><Treasury/><b>{wins} ניצחונות מתוך {stats.totalAttempts} ניסיונות</b>
       <progress aria-label="השלמת בתי אתגר" max={stats.houses.length} value={stats.completedHouses}/>
       <details><summary>שרידים נדירים · {relics.length}</summary>{relics.length?relics.map((r,i)=><p key={i}>✦ {r.name}</p>):'עדיין לא נמצאו שרידים.'}</details>
       <details><summary>ציוד ושדרוגים</summary>{Object.values(EQUIPMENT_CATALOG).map(tool=><p key={tool.id}>{tool.name} · {stats.completedHouses<tool.unlock?'נעול':'דרגה '+Math.max(equipment.upgrades[tool.id]??0,tool.unlock?Math.min(tool.maxUpgradeLevel,Math.floor((stats.completedHouses-tool.unlock)/3)):0)}</p>)}</details>

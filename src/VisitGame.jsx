@@ -1,3 +1,5 @@
+import {detects,commitDiscovery} from './treasures.js'
+import {recordPuzzles} from './puzzleHistory.js'
 import Rune from './Rune.jsx'
 import Seal from './Seal.jsx'
 import {journalCue,stepCue} from './cues.js'
@@ -67,12 +69,13 @@ function OriginalMap({ compound, visit, decor = [], material = '', guardian = nu
         const wall = !room && !passage && !entrance && !exit
         const trap = traps.find((item) => item.x === x && item.y === y)
         const decoration = decor.find((item) => item.x === x && item.y === y)
-        const discovered = trap && (trap.visibility !== 'hidden' || ownerView && canRevealHiddenTraps(visit, 'owner') || equipmentDetectsTrap(visit.equipment, trap, visit.guest.position))
+        const discovered = trap && (trap.visibility !== 'hidden' || ownerView && canRevealHiddenTraps(visit, 'owner') || detects(visit,trap) || equipmentDetectsTrap(visit.equipment, trap, visit.guest.position))
         const gas = traps.find((item) => item.trapType === 'gas' && (visit.trapStates[item.id]?.triggered && visit.trapStates[item.id]?.gasTurnsRemaining > 0 || equipmentDetectsTrap(visit.equipment, item, visit.guest.position)) && Math.max(Math.abs(item.x - x), Math.abs(item.y - y)) <= (item.effect?.radius ?? 1))
         const triggered = trap && visit.trapStates[trap.id]?.triggered
         return <div key={`${x}-${y}`} className={`visit-tile ${wall ? 'tile-wall' : ''} ${room ? 'tile-room' : ''} ${passage ? 'tile-passage' : ''} ${entrance ? 'tile-entrance' : ''} ${gas ? 'tile-gas' : ''} ${gas && trap?.trapType === 'gas' && triggered ? 'tile-gas-active' : ''}`}>
           {room && x === room.x && y === room.y && <span className="visit-room-label">{room.label}</span>}
           {entrance && <span className="visit-entrance-label">כניסה</span>}
+          {visit.exhibits?.filter(e=>e.x===x&&e.y===y).map(e=><span className="treasure-plinth" key={e.icon}>{e.icon}</span>)}
           {decoration && <span className="visit-decor" title={decoration.label} aria-hidden="true">{decoration.glyph}</span>}
           {visit.adventure && <SiteMarker sites={visit.adventure.sites} x={x} y={y} />}
           {discovered && <span className={`visit-trap visit-trap-${trap.trapType} ${triggered ? 'visit-trap-triggered' : ''}`} style={trapStyle(ALL_TRAPS[trap.trapType])} title={ALL_TRAPS[trap.trapType]?.name}><Rune type={trap.trapType} fallback={trapColors[trap.trapType]??ALL_TRAPS[trap.trapType]?.glyph}/></span>}
@@ -86,7 +89,7 @@ function OriginalMap({ compound, visit, decor = [], material = '', guardian = nu
           {equipmentCount > 0 && <b key={`equipment-${equipmentCount}`} className="visit-guest-reaction visit-guest-equipment" />}
         </span>
       </div>
-      {guardian?.phase === 'present' && <span className="visit-guardian-actor" aria-label="שומר הבית נכנס למתחם" title="שומר הבית" style={{ left: `${((visit.entrance.x + 0.72) / columns) * 100}%`, top: `${((visit.entrance.y + 0.28) / rows) * 100}%` }}>◆</span>}
+      {guardian?.phase === 'present' && <span className="visit-guardian-actor" aria-label="שומר הבית נכנס למתחם" title="שומר הבית" style={{ left: `${(((guardian.position??visit.entrance).x + 0.72) / columns) * 100}%`, top: `${(((guardian.position??visit.entrance).y + 0.28) / rows) * 100}%` }}>◆</span>}
     </div>
   </div>
 }
@@ -123,7 +126,7 @@ function describeToolImpact(tool) {
 function attachGuardianState(current, guardianState) {
   const knownEvents = current.guardian?.eventLog?.length ?? 0
   const newEvents = (guardianState?.eventLog ?? []).slice(knownEvents)
-  const messageFor = (type) => type === 'entered' ? 'שומר הבית נכנס למתחם.' : type === 'retreated' || type === 'retreated-early' ? 'שומר הבית נסוג ונעלם.' : type === 'trap-placed' ? 'שומר הבית הציב מלכודת במסלול.' : 'שומר הבית הפעיל יכולת.'
+  const messageFor = (type) => type==='defense'?'השומר חוסם את הצד שלו עד לצעד הבא. אפשר לעקוף או להמתין לנסיגה.':type === 'entered' ? 'שומר הבית נכנס למתחם.' : type === 'retreated' || type === 'retreated-early' ? 'שומר הבית נסוג ונעלם.' : type === 'trap-placed' ? 'שומר הבית הציב מלכודת במסלול.' : 'שומר הבית הפעיל יכולת.'
   return {
     ...current,
     guardian: guardianState,
@@ -197,6 +200,10 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   const [clockNow, setClockNow] = useState(0)
   const [perkStore, setPerkStore] = useState(() => loadPerkStore())
   const [manualNotice, setPerkNotice] = useState('')
+  useEffect(()=>{
+    recordPuzzles(visit)
+    try{commitDiscovery(visit)}catch{const timer=setTimeout(()=>setPerkNotice('לא ניתן לשמור את האוצרות במכשיר'),0);return ()=>clearTimeout(timer)}
+  },[visit])
   const journal=visit.adventure?.journal
   const [seen,setSeen]=useState(journal?.length??0)
   const [notices,setNotices]=useState([])
@@ -528,7 +535,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
           <span className={`visit-live ${terminal ? 'visit-ended' : ''}`}><i /> {status}</span></div>
         <div className="visit-hud" aria-label="מצב משחק">
           <div className={`visit-hud-item visit-hud-health ${latestDamage ? 'visit-hud-damaged' : ''}`}><span>חיים</span><b key={`health-${guest.health}-${guest.turns}`}>{guest.health}</b></div>
-          <div className="visit-hud-item visit-hud-energy"><span>אנרגיה</span><b>{visit.spectator?.energy ?? 0}/{visit.spectator?.maxEnergy ?? 0}</b></div>
+          <div title="אנרגיית בעל הבית להפעלת יכולות הגנה" className="visit-hud-item visit-hud-energy"><span>אנרגיה</span><b>{visit.spectator?.energy ?? 0}/{visit.spectator?.maxEnergy ?? 0}</b></div>
           {visit.adventure
             ? <div className="visit-hud-item visit-hud-steps"><span>בוצעו / נותרו</span><b dir="ltr">{guest.stepsTaken} / {Math.max(0,visit.stepBudget-guest.stepsTaken)}</b></div>
             : <div className="visit-hud-item visit-hud-steps"><span>צעדים שבוצעו</span><b>{guest.stepsTaken}</b></div>}

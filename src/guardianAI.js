@@ -1,3 +1,4 @@
+import {pursue} from './pursuit.js'
 import { findShortestPath, isWalkableTile } from './navigation.js'
 import { createTrapData } from './traps.js'
 import { hostPerkAvailability } from './perkEffects.js'
@@ -61,7 +62,7 @@ function routeTrap(compound, visit, lookahead) {
   try { route = findShortestPath(compound, visit.guest.position, destination, visit) }
   catch { return null }
   const upcoming = route.slice(1, lookahead + 1)
-  const candidates = compound.items.filter((trap) => trap.type === 'trap' && !visit.trapStates?.[trap.id]?.triggered && !visit.trapStates?.[trap.id]?.reinforcementMultiplier)
+  const candidates = compound.items.filter((trap) => trap.type === 'trap' && !visit.trapStates?.[trap.id]?.ignored && !visit.trapStates?.[trap.id]?.triggered && !visit.trapStates?.[trap.id]?.reinforcementMultiplier)
     .map((trap) => ({ trap, distance: upcoming.findIndex((point) => point.x === trap.x && point.y === trap.y) + 1 }))
     .filter(({ distance }) => distance > 0)
     .sort((a, b) => a.distance - b.distance)
@@ -156,6 +157,7 @@ export function evaluateGuardian(guardianValue, compound, visit, { now = Date.no
 
   guardian.lastDecisionStep = visit.guest.stepsTaken
   guardian.decisionsMade += 1
+  pursue(guardian,compound,visit)
   changed = true
   const action = decidePerk(guardian, compound, visit, now)
   if (action?.type === 'place-trap') {

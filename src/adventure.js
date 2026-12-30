@@ -1,3 +1,8 @@
+import {fight} from './combat.js'
+import {reactAt} from './environment.js'
+import {activateRelic} from './treasures.js'
+import {countAttempt,editPuzzle,validAnswer} from './puzzleActions.js'
+import {investigation,investigate,settleTrail} from './investigation.js'
 import {eventGift} from './expedition.js'
 import {adventureConfig as config} from './adventureConfig.js'
 import {createPlan,sameTile} from './adventurePlan.js'
@@ -22,7 +27,7 @@ export function startAdventure(compound,v) {
     const extra=objectives.filter(o=>additions.some(s=>s.type===o.type))
     return {...v,adventure:{...old,version:2,sites:[...old.sites,...additions],objectives:[...old.objectives,...extra]}}
   }
-  const next={...v,adventure:{version:2,seed:v.id,sites,inventory:emptyInventory(),objectives,journal:[]}}
+  const next={...v,adventure:{version:2,seed:v.id,trail:investigation(sites),sites,inventory:emptyInventory(),objectives,journal:[]}}
   return trackAdventure(next)
 }
 
@@ -56,6 +61,7 @@ export function trackAdventure(v) {
     waiting.hinted=true
     log(v,'locked','נדרשת השלמה של '+v.adventure.sites.filter(s=>waiting.requires.includes(s.id)).map(s=>s.name).join(', '),waiting)
   }
+  if(site)investigate(v,site,log)
   if(site && !site.visited){
     site.visited=true
     site.hidden=false
@@ -102,6 +108,14 @@ export function canTake(compound,v,r) {
 
 export function interact(compound,current,action,now=Date.now()) {
   if(!current.adventure || current.pendingAction || current.outcome!=='active') return current
+  if(action.type==='combat')return fight(current,action.value,action.round)
+  if(action.type==='relic'){
+    const next=activateRelic(current,action.id,now)
+    if(next===current)return current
+    log(next,'relic-use',next.events.at(-1).message)
+    return trackAdventure(next)
+  }
+  if(action.type==='trail'||action.type==='seal')return settleTrail(current,action,log,collect,config)
   if(action.type==='drink'){
     const item=current.adventure.inventory.items[action.id]
     if(item?.use!=='heal' || current.guest.health>=config.maxHealth) return current
@@ -115,10 +129,17 @@ export function interact(compound,current,action,now=Date.now()) {
   const source=availableSite(current)
   if(!source || action.id!==source.id || action.attempt!==source.attempts) return current
   const v=structuredClone(current), s=availableSite(v)
+  if(action.type==='react')return reactAt(compound,v,s,log)?trackAdventure(v):current
   if(s.type==='secret'){
     if(!['pass','stay'].includes(action.type)) return current
     if(action.type==='pass'){
       if(!s.exit || compound.items.some(t=>t.type==='trap' && sameTile(t,s.exit))) return current
+      if(s.risk){
+        if(v.guest.health<=config.trail.risk)return current
+        v.guest.health-=config.trail.risk
+        v.guest.damageTaken+=config.trail.risk
+        log(v,'risk','מעבר מסוכן · אבדו '+config.trail.risk+' חיים',s)
+      }
       v.guest.position={...s.exit}
     }
     s.status='done'
@@ -126,7 +147,7 @@ export function interact(compound,current,action,now=Date.now()) {
     return trackAdventure(v)
   }
   if(s.status==='playing' && s.deadline && now>=s.deadline){
-    s.attempts++
+    countAttempt(v,s,now)
     s.status=s.attempts>=s.limit?'exhausted':'ready'
     delete s.deadline
     log(v,'failure','הזמן אזל · נותרו '+(s.limit-s.attempts)+' ניסיונות',s)
@@ -143,20 +164,26 @@ export function interact(compound,current,action,now=Date.now()) {
     if(s.loot){
       const {item,steps=0,quantity=1}=s.loot
       if(!collect(inventory,config.items,item,s.id,quantity)) return current
-      v.stepBudget+=steps
-      s.selected={...s.loot}
+      const bonus=s.type==='chest'&&v.skill?.path===4&&v.skill.rank===2?1:0
+      v.stepBudget+=steps+bonus
+      s.selected={...s.loot,...(bonus?{steps:steps+bonus}:{})}
       log(v,'collect','נאסף '+inventory.items[item].name,s,{item})
     }
     s.status='done'
     log(v,s.type,s.name+(s.selected?' · '+rewardText(s.selected):' נפתחה'),s)
     return trackAdventure(v)
   }
-  if(action.type==='start' && s.puzzle && s.status==='ready'){
+  if(editPuzzle(s,action)){
+    if(action.type==='hint')log(v,'hint','רמז '+s.puzzle.revealed+' · '+s.name,s)
+    return v
+  }
+  if(action.type==='start' && s.puzzle && s.status==='ready' && !(now<s.retryAt)){
+    if(s.puzzle.switches)s.puzzle.draft='0'.repeat(s.puzzle.switches.length)
     s.status='playing'
     if(s.seconds) s.deadline=now+s.seconds*1000
     log(v,'start','האתגר התחיל · '+s.name,s)
-  } else if(action.type==='answer' && s.status==='playing' && s.puzzle.options.includes(action.value)){
-    s.attempts++
+  } else if(action.type==='answer' && s.status==='playing' && validAnswer(s.puzzle,action.value)){
+    countAttempt(v,s,now,action.value===s.puzzle.answer)
     delete s.deadline
     if(action.value===s.puzzle.answer){
       s.status='won'
@@ -201,6 +228,7 @@ export function adventureStats(a) {
   return {
     'תחנות שביקרתם בהן':checkpoints.filter(s=>s.visited).length,
     'תחנות שהושלמו':count('redeem'),
+    'רמזים':count('hint'),
     'ניסיונות':count('start'),
     'הצלחות':count('success'),
     'תשובות שגויות':count('failure'),
@@ -210,7 +238,7 @@ export function adventureStats(a) {
     'דלתות שנפתחו':count('door'),
     'שימושים בפריטי מסע':a.inventory.uses.length,
     'פריטים שנאספו':count('collect'),
-    'משימות צד שהושלמו':a.objectives.filter(o=>!o.mandatory && o.status==='done').length,
+    'משימות צד שהושלמו':Number(a.trail?.status==='done')+a.objectives.filter(o=>!o.mandatory && o.status==='done').length,
     'שרידים נדירים':count('relic'),
     'אירועים':count('wind'),
     'החלטות':count('decision'),

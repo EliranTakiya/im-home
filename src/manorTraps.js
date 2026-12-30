@@ -1,3 +1,4 @@
+import {detects} from './treasures.js'
 import {runes} from './runes.js'
 import {specials} from './specialTraps.js'
 import { equipmentDetectsTrap } from './equipment.js'
@@ -8,7 +9,7 @@ export const flashMs=780
 
 export function trapVisual(trap,visit,age){
   const state=visit.trapStates[trap.id]
-  const detected=equipmentDetectsTrap(visit.equipment,trap,visit.guest.position)
+  const detected=detects(visit,trap)||equipmentDetectsTrap(visit.equipment,trap,visit.guest.position)
   const activeGas=trap.trapType==='gas' && state?.triggered && state.gasTurnsRemaining>0
   const burst=state?.triggered ? Math.max(0,1-age/flashMs) : 0
   if(trap.visibility==='hidden' && !detected && !activeGas && !burst) return null

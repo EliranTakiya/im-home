@@ -177,9 +177,20 @@ export function startScene(canvas,img,read,resultRef,guestImage) {
       c.fillText(siteGlyph(site),0,1)
       c.restore()
     }
+    for(const display of visit.exhibits??[]){
+      const [x,y]=project(display)
+      c.save()
+      c.fillStyle='#543628'
+      c.fillRect(x-18,y-17,36,19)
+      c.fillStyle='#ffdd93'
+      c.font='30px serif'
+      c.textAlign='center'
+      c.fillText(display.icon,x,y-18)
+      c.restore()
+    }
     const end=clamp((t-finish)/900)
     const won=visit.outcome==='completed'
-    const [gx,gy]=project(visit.entrance)
+    const [gx,gy]=project(visit.guardian?.position??visit.entrance)
     const spirit=guardian(visit,t)
     if(visible(gx+56,gy,210)){
       if(spirit.visible) contactLight(c,scene.lights,gx+56,gy)

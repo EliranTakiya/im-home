@@ -1,3 +1,4 @@
+import Treasury from './Treasury.jsx'
 import Seal from './Seal.jsx'
 import {audioManager} from './audioManager.js'
 import {ALL_TRAPS} from './traps.js'
@@ -52,7 +53,7 @@ export default function EquipmentSelection({ onStart, onCancel, stepLabel = 'ש�
   return <GameShell className="preparation-game-shell equipment-game-shell"><main className="equipment-selection" dir="rtl">
     <header><button onClick={onCancel}>← חזרה</button><div><span>הכנות לביקור · {stepLabel}</span><h1>תיק הכלים של האורח</h1></div><b>{usedSpace} / {store.backpackCapacity} מקום</b></header>
     <p className="equipment-intro">בחרו ציוד לפני הכניסה. הכלים והשימושים שלהם יישמרו בתוך הביקור, וניתן יהיה להפעיל אותם ידנית במפגש מתאים.</p>
-    <div className="equipment-families" aria-label="משפחות הציוד">{tools.map((tool) => <span key={tool.id}><i>{({ electric: '⚡', gas: '◉', floor: '▱', door: '▣' })[tool.compatibleTrapTypes[0]]??tool.icon}</i>{equipmentFamilyNames[tool.compatibleTrapTypes[0]]??ALL_TRAPS[tool.compatibleTrapTypes[0]].name}</span>)}</div>
+    <div className="equipment-families" aria-label="משפחות הציוד"><Treasury/>{tools.map((tool) => <span key={tool.id}><i>{({ electric: '⚡', gas: '◉', floor: '▱', door: '▣' })[tool.compatibleTrapTypes[0]]??tool.icon}</i>{equipmentFamilyNames[tool.compatibleTrapTypes[0]]??ALL_TRAPS[tool.compatibleTrapTypes[0]].name}</span>)}</div>
     <section className="equipment-grid">{tools.map((tool) => {
       const chosen = selected.includes(tool.id)
       const level = store.upgrades[tool.id] ?? tool.upgradeLevel

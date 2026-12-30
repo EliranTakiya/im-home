@@ -1,3 +1,5 @@
+import {checkChain} from './guidance.js'
+import {compatible} from './environment.js'
 import {specials} from './specialTraps.js'
 import {isWalkableTile,findShortestPath,calculateStepBudget} from './navigation.js'
 import {adventureConfig} from './adventureConfig.js'
@@ -35,10 +37,14 @@ export function siteFor(kind,x,y,seconds=35){
     ...(kind==='timed'?{seconds}:{}),...(kind==='door'?{to:{x:x+1,y}}:{})}
 }
 export function validSites(c,sites){
+  if(!checkChain(sites))return false
   const entrance=c.map.entrances[0]
+  if(sites.some(s=>s.link&&(s.type!=='choice'||!compatible(s.element,c.items.find(t=>t.id===s.link&&!((t.trapType==='gas')&&Math.max(Math.abs(s.x-t.x),Math.abs(s.y-t.y))<=(t.effect?.radius??1)))))))return false
+  if(sites.filter(s=>s.evidence).length===1 || sites.some(s=>s.risk&&(!s.exit||s.type!=='secret')))return false
   const exits=sites.filter(s=>s.exit).map(s=>s.exit)
   if(exits.some((e,i)=>[entrance,...sites,...sites.map(s=>s.to).filter(Boolean),...exits.slice(0,i)].some(p=>p.x===e.x&&p.y===e.y)))return false
   return sites.length<=24 && sites.every(s=>Object.hasOwn(templates,s.type) &&
+    (!s.adult || ([0,2,5].includes(s.penalty??0)&&[2,3,4,5].includes(s.prize??5)&&([0,1,2].includes(s.level??0)&&Number.isInteger(s.category??0)&&(s.category??0)>=0&&(s.category??0)<25&&[1,2,3,4].includes(s.limit??3)&&[0,1,2,3].includes(s.maxHints??3)))) &&
     (!s.challenge || ['sum','pattern','product'].includes(s.challenge)) &&
     (!s.seconds || [20,35,60].includes(s.seconds)) &&
     (!s.exit || (isWalkableTile(c,s.exit) && !c.items.some(t=>t.type==="trap"&&t.x===s.exit.x&&t.y===s.exit.y))) &&
@@ -56,7 +62,11 @@ export function safeExpedition(c){
   const traps=items.filter(i=>i.type==='trap')
   if(!sites.length && !traps.some(t=>specials[t.trapType]))return true
   if(!map.destination)return false
-  const safe={...c,map:{...map,walls:[...(map.walls??[]),...traps]}}
+  const gas=traps.filter(t=>t.trapType==='gas').map(t=>{
+    const r=t.effect?.radius??1
+    return {x:t.x-r,y:t.y-r,w:2*r+1,h:2*r+1}
+  })
+  const safe={...c,map:{...map,walls:[...(map.walls??[]),...traps,...gas]}}
   const path=point=>findShortestPath(safe,map.entrances[0],point,{adventure:{sites}})
   const route=path(map.destination)
   return route.length>0 && 2*(route.length-1)<=calculateStepBudget(c,map.destination)

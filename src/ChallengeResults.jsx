@@ -31,6 +31,10 @@ export default function ChallengeResults({ house, visit, onReplay, onHouses, gue
       <span className={`challenge-result-medal ${success ? `result-${medal}` : 'result-failure'}`} aria-hidden="true">{success ? MEDALS[medal].glyph : '×'}</span>
       <p>{success ? MEDALS[medal].copy : visit.outcome === 'dead' ? 'נקודות החיים אזלו במהלך הביקור.' : 'הביקור הסתיים לפני השלמת היעד והחזרה לכניסה.'}</p>
       <div className="challenge-result-stats"><span><small>זמן משחק</small><b>{gameplayTime}</b></span><span><small>צעדים</small><b>{visit.guest.stepsTaken}</b></span><span><small>מסלול מינימלי</small><b>{visit.minimumSteps}</b></span><span><small>חיים שנותרו</small><b>{visit.guest.health}</b></span><span><small>ניקוד</small><b>{score.total}</b></span></div>
+      {score.details&&<details className="adv-summary"><summary>פירוט הניקוד וההישגים</summary>
+        {Object.entries({'יעילות':score.efficiency,'חיים':score.survival,'מלכודות':score.handledTraps,'ציוד':score.equipment,'השלמה':score.completion,...score.details.lines}).map(([key,n])=><p key={key}>{key} · {n}</p>)}
+        <p>{score.details.titles.join(' · ')}</p>
+      </details>}
       {visit.adventure && <AdventureSummary adventure={visit.adventure} />}
       <div className="challenge-result-reward"><small>{success ? 'הישג שנשמר' : 'פרס השלמה'}</small><b>{success ? `${house.title} · ${MEDALS[medal].title}` : 'לא הוענק פרס השלמה'}</b></div>
   </WideModal>

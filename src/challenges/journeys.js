@@ -50,6 +50,17 @@ export function prepareJourney(c,house){
     c.items.push(normalizeTrapData({id:house.id+'-'+trapType,type:'trap',trapType,x,y,w:1,h:1,
       visibility:'visible',effect:{strength:1+Math.floor((house.order-4)/3)}}))
   }
+  if(house.id==='beginner-house'){
+    for(const s of sites)if(s.challenge)Object.assign(s,{adult:true,level:0})
+    Object.assign(sites.find(s=>s.type==='choice'),{element:'spark',link:'b-electric'})
+    sites[0].fragment='◆'
+    sites.find(s=>s.type==='chest'&&!s.key).fragment='☀'
+    sites.find(s=>s.type==='room').fragment='☾'
+    sites[0].evidence='בספר האורחים חסרים שני דפים. חפשו את תיבת האספקה ואת חדר החידות.'
+    sites.find(s=>s.type==='chest'&&!s.key).evidence='בתחתית התיבה נחבא הדף עם חותם השמש.'
+    sites.find(s=>s.type==='room').evidence='מאחורי הציור נמצא הדף עם חותם הירח.'
+    sites.push({...siteFor('secret',4,2),risk:true,exit:{x:14,y:2},name:'גשר הזכוכית'})
+  }
   c.map.adventureSites=sites
   return c
 }

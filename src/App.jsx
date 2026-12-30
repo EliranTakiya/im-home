@@ -1,3 +1,6 @@
+import {createCombat} from './combat.js'
+import {prepareRelics,loadProfile,exhibits} from './treasures.js'
+import {readRecords} from './puzzleHistory.js'
 import Citadel from './Citadel.jsx'
 import {challengeAchievementStats} from './challenges/progress.js'
 import { useCallback, useEffect, useState } from 'react'
@@ -146,6 +149,7 @@ function App() {
     const target = visitDraft
     if (!target?.compound || target.visitType !== 'player-house' || target.mapSource !== 'player-house' || !target.houseId) return
     const session = createVisit(target.compound, { id: target.id, visitType: 'player-house', ownerMode: 'absent', mapSource: target.mapSource, houseId: target.houseId, perkSelection: target.perkSelection ?? {}, equipment: createVisitEquipment(loadEquipmentStore(), selectedToolIds) })
+    try{session.exhibits=exhibits(target.compound,loadProfile())}catch{setVisitSaveError("לא ניתן לקרוא את האוצרות");return}
     if (!saveActiveVisit(target.compound, session)) {
       setVisitSaveError('לא ניתן לשמור את הביקור החדש. הביקור לא התחיל, והשמירה הקודמת נשארה ללא שינוי.')
       return
@@ -209,8 +213,9 @@ function App() {
   function startChallengeWithEquipment() {
     if (!challengeDraft) return
     if (challengeDraft.visitType !== 'challenge' || challengeDraft.mapSource !== 'challenge-catalog' || !getChallengeHouse(challengeDraft.houseId)) return
-    const session = createChallengeVisit(challengeDraft, { id: challengeDraft.id, difficulty: challengeDraft.guardianDifficulty, perkSelection: challengeDraft.perkSelection ?? {}, equipment: createVisitEquipment(loadEquipmentStore(), challengeDraft.selectedToolIds ?? []), previousDestination: challengeProgress.houses[challengeDraft.houseId]?.lastDestination })
+    const session = createChallengeVisit(challengeDraft, { recentPuzzles:readRecords().slice(-10).map(r=>r.index), id: challengeDraft.id, difficulty: challengeDraft.guardianDifficulty, perkSelection: challengeDraft.perkSelection ?? {}, equipment: createVisitEquipment(loadEquipmentStore(), challengeDraft.selectedToolIds ?? []), previousDestination: challengeProgress.houses[challengeDraft.houseId]?.lastDestination })
     if (!session) return
+    try{prepareRelics(session,loadProfile());createCombat(session);session.previousBest=challengeProgress.houses[challengeDraft.houseId]?.bestSteps}catch{setVisitSaveError('לא ניתן לקרוא את האוצרות');return}
     const active = { version: 1, houseId: challengeDraft.houseId, houseVersion: getChallengeHouse(challengeDraft.houseId).version, compound: challengeDraft.compound, visit: session }
     if (!saveActiveChallenge(active)) return
     const nextProgress = rememberChallengeDestination(challengeProgress, challengeDraft.houseId, session.target)

@@ -33,6 +33,7 @@ export const adventureConfig = {
     {id:'checkpoint',name:'השלמת תחנות הביקורת',type:'checkpoint'},
     {id:'choice',name:'בחירה בצומת',type:'choice'},
   ],
+  trail:{steps:4,risk:10},
   noticeMs:3400,
 }
 

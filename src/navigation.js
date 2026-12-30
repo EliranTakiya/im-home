@@ -30,6 +30,8 @@ export function isWalkableTile(compound, point, visit = null) {
 // Adventure doors close one edge, never a floor tile or an engine trap.
 export function closedPassage(visit,from,to) {
   const at=(a,b)=>a.x===b.x && a.y===b.y
+  const post=visit?.guardian?.post
+  if(post&&visit.visitType==='challenge'&&visit.ownerMode==='ai'&&visit.guardian.phase==='present'&&post.expires>visit.guest.stepsTaken&&at(from,post)&&at(to,post.to))return post
   return visit?.adventure?.sites.find(s=>s.type==='door' && s.status!=='done' &&
     ((at(from,s) && at(to,s.to)) || (at(to,s) && at(from,s.to))))
 }

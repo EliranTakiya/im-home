@@ -1,0 +1,7 @@
+.mind-lock{font:17px/1.55 system-ui;text-align:center;color:#ffe9bd}
+.mind-lock .mind-line,.mind-lock output{display:block;white-space:pre-wrap;background:#0d162a;border:1px solid #b99356;padding:8px;margin:6px auto;border-radius:9px;font-size:20px;overflow-wrap:anywhere}
+.mind-lock button{min-width:46px;min-height:46px;font-size:18px;margin:3px;touch-action:manipulation}
+.mind-lock button[aria-pressed=true]{color:#0c1721;background:#80e6ed}
+.mind-lock button:disabled{opacity:.55}
+
+@media(prefers-reduced-motion:no-preference){html:not([data-detail=low]) .battle-result{animation:adv-in .35s ease-out}}

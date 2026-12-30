@@ -1,3 +1,4 @@
+import {loadProfile} from './treasures.js'
 import {runes} from './runes.js'
 import ExpeditionEditor from './ExpeditionEditor.jsx'
 import {validSites,safeExpedition} from './expedition.js'
@@ -84,6 +85,8 @@ function TrapArt({ type }) {
 function TrapDialog({ initial, available, onConfirm, onCancel, onDelete }) {
   const dialog = useRef(null)
   const [selectedItem, setDraft] = useState(initial)
+  const [forge]=useState(()=>{try{return loadProfile().crafted?.forge}catch{return false}})
+  const [pane, setPane] = useState('preview')
   const [category,setCategory]=useState('all')
   const group=t=>!t.special?'classic':t.index<0?'elemental':['vortex','teleport','time','paralysis','confusion','deception'].includes(t.id)?'motion':'damage'
   const selectedTrapDefinition = ALL_TRAPS[selectedItem.trapType]
@@ -102,17 +105,24 @@ function TrapDialog({ initial, available, onConfirm, onCancel, onDelete }) {
   return <dialog className="trap-dialog" dir="rtl" ref={dialog} onCancel={onCancel} aria-labelledby="trap-title">
     <header><strong id="trap-title">{initial.id ? 'עריכת מלכודת' : 'הוספת מלכודת'}</strong>
       <button aria-label="סגירה" onClick={onCancel}>×</button></header>
-    <div className="trap-columns">
-      <section>
+    <div className="trap-columns" data-pane={pane}>
+      <section className="trap-catalog">
         <strong>בחירת מלכודת</strong>
+        {forge&&<details><summary>תבניות הסדנה</summary>
+          {[['fire','כבשן שמירה',2],['ice','סף הכפור',3],['field','רשת אגירה',2]].map(([type,name,strength])=><button key={type} onClick={()=>setDraft({...selectedItem,...createTrapData(type),name,price:calculateTrapPrice({trapType:type,effect:{strength}}),effect:{kind:type,strength}})}>{name}</button>)}
+        </details>}
         <select aria-label="קבוצת מלכודות" value={category} onChange={e=>setCategory(e.target.value)}>
           <option value="all">כל הסוגים</option><option value="classic">בסיס</option>
           <option value="elemental">אש, קרח ולייזר</option><option value="motion">תנועה וזמן</option><option value="damage">נזק וקללות</option>
         </select>
         {EDITOR_TRAPS.filter(t=>category==='all'||group(t)===category).map(definition => <button key={definition.id} aria-pressed={definition.id === selectedItem.trapType}
-          onClick={() => onSelectTrapType(definition.id)}><TrapArt type={definition.id}/>{definition.name}</button>)}
+          onClick={() => onSelectTrapType(definition.id)}><TrapArt type={definition.id}/><span>{definition.name}</span></button>)}
       </section>
-      <section key={selectedItem.trapType}>
+      <div className="trap-tabs" role="group" aria-label="פרטי המלכודת">
+        {[['preview', 'סקירה'], ['settings', 'הגדרות'], ['effects', 'השפעה ועלות']].map(([id, title]) =>
+          <button key={id} aria-pressed={pane === id} onClick={() => setPane(id)}>{title}</button>)}
+      </div>
+      <section className="trap-main" key={selectedItem.trapType}>
         <div className="trap-preview"><TrapArt type={selectedItem.trapType}/>
           <div><strong>{selectedTrapDefinition.name}</strong><p>{selectedTrapDefinition.description}</p></div>
         </div>
@@ -121,7 +131,7 @@ function TrapDialog({ initial, available, onConfirm, onCancel, onDelete }) {
         <label className="trap-setting">מצב גילוי<select value={selectedItem.visibility} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { visibility: event.target.value })}><option value="visible">גלויה</option><option value="hidden">נסתרת</option></select></label>
         <label className="trap-setting">תנאי הפעלה<select value={selectedItem.activation.event} onChange={(event) => onUpdateTrapSettings(selectedItem.id, { activation: { event: event.target.value } })}>{selectedTrapDefinition.activationOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
       </section>
-      <section>
+      <section className="trap-effects">
         <strong>עלות הצבה · {selectedItem.price} מטבעות</strong>
         <p role="status">{balance < 0 ? 'חסרים ' + -balance : 'יתרה לאחר אישור · ' + balance} מטבעות</p>
         <p>הצבה במשבצת פנויה בחדר או במסדרון</p>
