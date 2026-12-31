@@ -1,3 +1,4 @@
+import {recoverChallengeReturn} from './visitEngine.js'
 import {createCombat} from './combat.js'
 import {prepareRelics,loadProfile,exhibits} from './treasures.js'
 import {readRecords} from './puzzleHistory.js'
@@ -187,7 +188,8 @@ function App() {
       setVisitSaveError('לא נמצא ביקור AI Challenge שמור ותקף להמשך.')
       return
     }
-    setActiveChallenge(active)
+    const visit = recoverChallengeReturn(active.compound, active.visit)
+    setActiveChallenge(visit === active.visit ? active : {...active, visit, recovered: true})
     setScreen('challenge-visit')
   }
 
@@ -287,7 +289,7 @@ function App() {
     {screen === 'challenge-summary' && challengeDraft && <ChallengeSummary draft={challengeDraft} house={getChallengeHouse(challengeDraft.houseId)} onBack={() => setScreen('challenge-equipment')} onStart={startChallengeWithEquipment} />}
     {activeChallenge && <div style={{ display: screen === 'challenge-visit' ? 'block' : 'none' }} aria-hidden={screen !== 'challenge-visit'}>
       <Suspense fallback={<p role="status">טוענים את הבית…</p>}>
-        <VisitGame key={activeChallenge.visit.id} compound={activeChallenge.compound} initialVisit={activeChallenge.visit} challengeHouse={getChallengeHouse(activeChallenge.houseId)} onHome={leaveChallenge} onRestart={restartChallenge} onChallengeResult={finishChallengeAttempt} isActive={screen === 'challenge-visit'} />
+        <VisitGame key={activeChallenge.visit.id + (activeChallenge.recovered ? ':recovered' : '')} compound={activeChallenge.compound} initialVisit={activeChallenge.visit} challengeHouse={getChallengeHouse(activeChallenge.houseId)} onHome={leaveChallenge} onRestart={restartChallenge} onChallengeResult={finishChallengeAttempt} isActive={screen === 'challenge-visit'} />
       </Suspense>
     </div>}
     {screen === 'perks' && visitDraft && <PerkSelection key={visitDraft.id} visitId={visitDraft.id} onStart={continueToEquipment} onCancel={cancelVisitDraft} />}

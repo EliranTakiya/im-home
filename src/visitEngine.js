@@ -48,6 +48,39 @@ function event(visit, type, message, trapId = null, details = {}) {
   visit.events.push({ turn: visit.guest.turns, type, message, trapId, ...details })
 }
 
+// Position and stage determine arrival. Checking either must never consume a step.
+function checkArrival(visit) {
+  const guest = visit.guest
+  if (visit.stage === 'outbound' && key(guest.position) === key(visit.target)) {
+    visit.stage = 'returning'
+    event(visit, 'arrive', 'האורח הגיע ליעד וכעת חוזר ליציאה.')
+  }
+  if (visit.stage === 'returning' && key(guest.position) === key(visit.entrance)) {
+    visit.outcome = 'completed'
+    guest.status = 'הביקור הושלם'
+    guest.progress = 100
+    event(visit, 'complete', 'האורח הגיע ליציאה.')
+  }
+}
+
+// Only reconcile on explicit resume. The menu also reads active saves in the background.
+export function recoverChallengeReturn(compound, current) {
+  if (current.visitType !== 'challenge' || current.outcome !== 'active' || current.pendingAction ||
+      !(current.guest?.health > 0) || !current.guest.position || !current.entrance ||
+      key(current.entrance) !== key(compound.map.entrances[0])) return current
+  const atHome = key(current.guest.position) === key(current.entrance)
+  if (current.stage === 'outbound') {
+    const reached = current.adventure?.objectives?.some(o => o.id === 'destination' && o.status === 'done' && o.progress === 1)
+    const arrived = current.events?.findIndex(e => e.type === 'arrive')
+    if (!reached || !(arrived >= 0) || !current.events.slice(arrived + 1).some(e => e.type === 'restart')) return current
+  } else if (current.stage !== 'returning' || !atHome) return current
+  const visit = copy(current)
+  visit.stage = 'returning'
+  checkArrival(visit)
+  if (visit.outcome === 'completed') visit.gameplayTimer = { elapsedMs: elapsedGameplayMs(current), runningSince: null }
+  return trackAdventure(visit)
+}
+
 function recordMovement(visit, { preserveProgress = false } = {}) {
   const guest = visit.guest
   guest.stepsTaken += 1
@@ -59,16 +92,7 @@ function recordMovement(visit, { preserveProgress = false } = {}) {
     if(visit.outcome==='dead') return
   }
   if (!preserveProgress) guest.progress = visit.minimumSteps ? Math.min(99, Math.round(guest.stepsTaken / visit.minimumSteps * 100)) : 100
-  if (visit.stage === 'outbound' && key(guest.position) === key(visit.target)) {
-    visit.stage = 'returning'
-    event(visit, 'arrive', 'האורח הגיע ליעד וכעת חוזר ליציאה.')
-  }
-  if (visit.stage === 'returning' && key(guest.position) === key(visit.entrance)) {
-    visit.outcome = 'completed'
-    guest.status = 'הביקור הושלם'
-    guest.progress = 100
-    event(visit, 'complete', 'האורח הגיע ליציאה.')
-  }
+  checkArrival(visit)
   if (visit.outcome !== 'active') return
   if (visit.outcome !== 'active' || !Number.isFinite(visit.stepBudget) || visit.stepBudget <= 0) return
   visit.stepWarnings ??= []
@@ -235,7 +259,12 @@ function applyTrap(compound, visit, trap, { manual = false, neutralized=false, d
   } else if (trap.trapType === 'floor') {
     visit.guest.stunTurnsRemaining = Math.max(visit.guest.stunTurnsRemaining, reinforcedValue(visit, trap, Number(effect.stopTurns) || 1))
     if (effect.kind==='restart' && floorRecovery) protect(visit,'equipment','ערכת רצפה מנעה חזרה לכניסה · נוצל שימוש')
-    if (effect.kind === 'restart' && !floorRecovery) { visit.guest.position = { ...visit.entrance }; visit.guest.progress = 0; visit.stage = 'outbound'; }
+    if (effect.kind === 'restart' && !floorRecovery) {
+      visit.guest.position = { ...visit.entrance }
+      visit.guest.progress = 0
+      // In challenges a floor reset moves the guest, but cannot undo reaching the target.
+      if (visit.visitType !== 'challenge') visit.stage = 'outbound'
+    }
     event(visit, effect.kind === 'restart' && !floorRecovery ? 'restart' : 'delay', effect.kind === 'restart' && !floorRecovery ? 'הרצפה הנופלת החזירה את האורח לכניסה.' : 'האורח נעצר בעקבות הרצפה הנופלת.', trap.id)
   } else if (trap.trapType === 'gas') {
     state.gasTurnsRemaining = Math.max(state.gasTurnsRemaining, Number(effect.durationTurns) || 1)
@@ -464,6 +493,7 @@ function resolvePendingTrapState(compound, currentVisit, activate = true, toolId
 
 export function resolvePendingTrap(compound, currentVisit, activate = true, toolId = null) {
   const next = resolvePendingTrapState(compound, currentVisit, activate, toolId)
+  if (next !== currentVisit && next.visitType === 'challenge' && next.outcome === 'active' && !next.pendingAction) checkArrival(next)
   if (next !== currentVisit && next.outcome !== 'active' && next.gameplayTimer?.runningSince != null) {
     next.gameplayTimer = { elapsedMs: elapsedGameplayMs(currentVisit), runningSince: null }
   }
