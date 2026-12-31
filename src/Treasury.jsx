@@ -78,7 +78,7 @@ export default function Treasury(){
      <select aria-label="מיון" value={sort} onChange={e=>order(e.target.value)}><option value="rank">נדירות</option><option value="owned">נאספו תחילה</option></select>
      {item&&owned[item.id]&&<article ref={preview}>
        <strong>{item.icon}</strong> {item.name} · {item.en} · {rarities[item.rank]} · {item.kind}
-       <p>{item.lore} {item.description} {item.uses?'· פעם בביקור':''}</p>
+       <p>{item.lore} {item.description} {item.uses?'· יש לצייד מראש, עד פעם בביקור':''}</p>
        <small>גילוי · {owned[item.id].source} · {new Date(owned[item.id].date).toLocaleDateString('he-IL')}</small>
        {item.effect&&!profile.used[item.id]&&<button onClick={()=>update('equipped')}>{profile.equipped.includes(item.id)?'להסיר':'לצייד'}</button>}
        <button onClick={()=>update('display')}>{profile.display.includes(item.id)?'הסרה מתצוגה':'הצגה בבית'}</button>

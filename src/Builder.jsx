@@ -1,7 +1,7 @@
 import {loadProfile} from './treasures.js'
 import {runes} from './runes.js'
 import ExpeditionEditor from './ExpeditionEditor.jsx'
-import {validSites,safeExpedition} from './expedition.js'
+import {expeditionIssue} from './expedition.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ROOM_COST, calculateBuildBudget, changeTrapType, createCompoundData, entranceSide, loadCompound, loadSavedItems, moveItem, placePassageTile, placeRoom, placeTrap, removeItem, removePassageTile, saveCompound as saveCompoundData, spentBudget, updateTrapSettings } from './compound.js'
 import { calculateTrapPrice, createTrapData, DEFAULT_TRAP_TYPE, ALL_TRAPS, EDITOR_TRAPS } from './traps.js'
@@ -151,7 +151,7 @@ function TrapDialog({ initial, available, onConfirm, onCancel, onDelete }) {
   </dialog>
 }
 
-function BuilderToolbar({ design, tool, setTool, moveId, setMoveId, selectedItem, selectedTrapType, onAddTrap, onRemove, onSave, savedMessage, saveDisabled, open = false, onClose, floating = false }) {
+function BuilderToolbar({ tool, setTool, moveId, setMoveId, selectedItem, selectedTrapType, onAddTrap, onRemove, onSave, savedMessage, saveDisabled, open = false, onClose, floating = false }) {
   const selectedDefinition = ALL_TRAPS[selectedTrapType]
 
   return <aside id="builder-tools" className={`builder-toolbar ${floating ? 'builder-toolbar-floating' : ''} ${open ? 'toolbar-open' : ''}`}>
@@ -178,7 +178,6 @@ function BuilderToolbar({ design, tool, setTool, moveId, setMoveId, selectedItem
     {selectedItem && <div className="selected-item-card"><b>{selectedItem.label}</b><p>אפשר להזיז את החדר או להסיר אותו.</p></div>}
 
     <div className="toolbar-hint"><span>ⓘ</span><p>חדרים ומלכודות אפשר להזיז או להסיר. מלכודות אפשר להציב במסדרון ובשטח פנוי.</p></div>
-    {design}
     <button className="save-button" onClick={onSave} disabled={saveDisabled}><span>{savedMessage ? '✓ נשמר' : 'שמירת המתחם'}</span><span>⌑</span></button>
   </aside>
 }
@@ -382,10 +381,10 @@ export default function Builder({ onHome }) {
   }
 
   function saveCompound() {
-    if(!validSites(compound,mapTemplate.adventureSites??[])){setNotice('בדקו את תחנות המסע לפני השמירה');return}
+    const issue=expeditionIssue(compound)
+    if(issue){setNotice(issue.text);return}
     if (!validVisitDestination) { setNotice('בחרו ושמרו יעד ביקור נגיש לפני שמירת המתחם.'); return }
     if (!routeAnalysis.reachable) { setNotice('אי אפשר לשמור מתחם ללא מסלול חוקי ליעד.'); return }
-    if(!safeExpedition(compound)){setNotice('נדרש מעקף נגיש ללא מלכודות אל התחנות ואל היעד בתקציב הצעדים.');return}
     try { saveCompoundData({...compound,appearance:design}); setSavedMessage(true); audioManager.playSound('success'); setNotice('המתחם נשמר בדפדפן הזה.') }
     catch { setNotice('שמירה נכשלה. בדקו שהדפדפן מאפשר אחסון מקומי.') }
     window.setTimeout(() => setSavedMessage(false), 2200)
@@ -396,7 +395,7 @@ export default function Builder({ onHome }) {
     setMoveId(null)
   }
 
-  const toolbar = <BuilderToolbar design={<ExpeditionEditor apply={setDesign} compound={{...compound,appearance:design}} update={patch=>setMapTemplate(m=>({...m,...patch}))}/>} tool={tool} setTool={setTool} moveId={moveId} setMoveId={setMoveId} selectedItem={selectedItem} selectedTrapType={selectedTrapType} onAddTrap={() => setEditor({ type: 'trap', visibility: 'visible', ...createTrapData(selectedTrapType) })} onRemove={removeSelected} onSave={saveCompound} savedMessage={savedMessage} saveDisabled={!routeAnalysis.reachable || !validVisitDestination} open={toolbarOpen} onClose={() => setToolbarOpen(false)} floating={Boolean(selectedItem)} />
+  const toolbar = <BuilderToolbar tool={tool} setTool={setTool} moveId={moveId} setMoveId={setMoveId} selectedItem={selectedItem} selectedTrapType={selectedTrapType} onAddTrap={() => setEditor({ type: 'trap', visibility: 'visible', ...createTrapData(selectedTrapType) })} onRemove={removeSelected} onSave={saveCompound} savedMessage={savedMessage} saveDisabled={!routeAnalysis.reachable || !validVisitDestination} open={toolbarOpen} onClose={() => setToolbarOpen(false)} floating={Boolean(selectedItem)} />
   const utilityRail = <div className="builder-utility-rail"><MapLegend /><button type="button" className="map-analysis-toggle" aria-expanded={analysisOpen} onClick={() => setAnalysisOpen((current) => !current)}>{analysisOpen ? 'סגירת ניתוח מסלולים' : 'ניתוח מסלולים'}</button>{analysisOpen && <RouteAnalysis analysis={routeAnalysis} onClose={() => setAnalysisOpen(false)} />}</div>
   const inspector = selectedItem && <FloatingInspector
     title={selectedItem.label}
@@ -410,7 +409,7 @@ export default function Builder({ onHome }) {
     {editor && <TrapDialog initial={editor} available={remaining + (editor.id ? spentBudget([editor]) : 0)}
       onConfirm={confirmTrap} onCancel={() => setEditor(null)}
       onDelete={() => { removeSelected(); setEditor(null) }} />}
-    <header className="builder-topbar"><div className="builder-brand"><span className="builder-logo">⌂</span><span>I’M <b>HOME</b></span><i /> <span className="builder-location">עורך המתחם</span></div><div className="prototype-tag"><i /> סביבת בנייה · אבטיפוס</div><div className="builder-header-actions"><BuilderBudget budget={budget} remaining={remaining} spent={spent} compact /><button type="button" className="builder-tools-toggle" aria-expanded={toolbarOpen} aria-controls="builder-tools" onClick={() => setToolbarOpen((current) => !current)}>כלי בנייה</button><button className="home-button" onClick={onHome}><span>←</span> חזרה למסך הבית</button></div></header>
+    <header className="builder-topbar"><div className="builder-brand"><span className="builder-logo">⌂</span><span>I’M <b>HOME</b></span><i /> <span className="builder-location">עורך המתחם</span></div><div className="prototype-tag"><i /> סביבת בנייה · אבטיפוס</div><div className="builder-header-actions"><BuilderBudget budget={budget} remaining={remaining} spent={spent} compact /><ExpeditionEditor apply={setDesign} compound={{...compound,appearance:design}} update={patch=>setMapTemplate(m=>({...m,...patch}))}/><button type="button" className="builder-tools-toggle" aria-expanded={toolbarOpen} aria-controls="builder-tools" onClick={() => setToolbarOpen((current) => !current)}>כלי בנייה</button><button className="home-button" onClick={onHome}><span>←</span> חזרה למסך הבית</button></div></header>
     <section className="builder-heading"><div><span className="builder-kicker">המתחם שלך / עריכה</span><h1>בונים את <em>הבית.</em></h1><p>תכננו את המרחב, השאירו מעבר פתוח, והגנו על מה שחשוב.</p></div><BuilderBudget budget={budget} remaining={remaining} spent={spent} /></section>
     <WorkspaceFrame className="builder-workspace" inspector={inspector}>
       <MapFirstLayout className={`builder-layout ${toolbarOpen && !selectedItem ? 'tools-open' : ''}`} startRail={utilityRail} endRail={toolbarOpen ? selectedItem ? <div className="builder-tool-rail-placeholder" aria-label="הגדרות הפריט נפתחו בחלונית" /> : toolbar : null} map={<div className="builder-map-stack"><div className="map-panel"><div className="map-panel-head"><div><span className="map-kicker">מבט על · אזור מגורים</span><h2>מתחם 01 <i /> <small>הגבעה הצפונית</small></h2></div><MapLegend className="map-heading-legend" /><span className="map-scale">{mapTemplate.width} × {mapTemplate.height}</span></div>

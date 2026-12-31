@@ -1,3 +1,4 @@
+import Discovery from './Discovery.jsx'
 import {detects,commitDiscovery} from './treasures.js'
 import {recordPuzzles} from './puzzleHistory.js'
 import Rune from './Rune.jsx'
@@ -206,9 +207,12 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
   },[visit])
   const journal=visit.adventure?.journal
   const [seen,setSeen]=useState(journal?.length??0)
+  const [discoveries,reveal]=useState([])
   const [notices,setNotices]=useState([])
   if(journal && journal.length>seen){
     const added=journal.slice(seen)
+    const rewards=added.filter(e=>['relic','chest','key','wind','decision','redeem','trail'].includes(e.type))
+    if(rewards.length)reveal([...discoveries,...rewards])
     const hits=added.filter(e=>e.type==='protection')
     const last=added.at(-1)
     const batch=hits.length ? [...hits,...(last.type==='protection'?[]:[last]),...notices.filter(n=>n.type!=='discover')] : [...notices.filter(n=>n.type!=='discover'),last]
@@ -271,7 +275,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
     const positionChanged = previous.guest.position.x !== visit.guest.position.x || previous.guest.position.y !== visit.guest.position.y
     if (positionChanged) audioManager.playSound(stepCue(challengeHouse?.theme?.grain??activeCompound.appearance?.grain), `${visit.id}:move:${visit.guest.turns}:${visit.guest.position.x}:${visit.guest.position.y}`)
     for(const entry of visit.adventure?.journal.slice(previous.adventure?.journal.length??0)??[]){
-      const cue=journalCue(entry)
+      const cue=entry.type==='trail'?'award':journalCue(entry)
       if(cue)audioManager.playSound(cue,visit.id+':journal:'+entry.id)
     }
     if(visit.pendingAction && !previous.pendingAction)audioManager.playSound('warning',visit.id+':warn:'+visit.guest.turns)
@@ -326,6 +330,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
     if (!isActive) return undefined
     const keyCommands = { ArrowUp: 'forward', w: 'forward', W: 'forward', ArrowDown: 'backward', s: 'backward', S: 'backward', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right' }
     const onKeyDown = (event) => {
+      if(document.querySelector('.reward-reveal[open]'))return
       const command = keyCommands[event.key]
       if (!command || (event.target instanceof HTMLElement && event.target.closest('input,textarea,select,[contenteditable="true"]'))) return
       if (visitRef.current.pendingAction) return
@@ -639,6 +644,7 @@ export default function VisitGame({ compound, initialVisit, onHome, onRestart, i
     </WorkspaceFrame>
     <VisitNotifications warning={nearbyTrapWarning} notice={perkNotice} iso={iso} onDismiss={dismissNotice} />
     {isActive && visit.pendingAction && <TrapDecisionDialog trap={pendingTrap} tools={pendingTools} actionKind={visit.pendingAction.kind} disabled={decisionSubmitting} onResolve={resolveTrapDecision} />}
+    {isActive && discoveries.length>0 && <Discovery entries={discoveries} visit={visit} close={()=>reveal([])}/>}
     {challengeHouse && terminal && <ChallengeResults guestResultRef={iso ? guestResultRef : null} house={challengeHouse} visit={visit} onReplay={onRestart} onHouses={() => onHome(visit)} />}
   </main>
 }

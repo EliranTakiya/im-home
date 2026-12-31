@@ -28,40 +28,40 @@ const generators={
 }
 export const sameTile=(a,b)=>a.x===b.x && a.y===b.y
 
-export function validatePlan(compound,visit,sites) {
+export function validatePlan(compound,visit,sites,report=()=>{}) {
   const errors=[], ids=new Set(), tiles=new Set()
   const sorted=new Set()
   const locked={adventure:{sites}}
   const endpoints=new Set()
   for(const door of sites.filter(s=>s.type==='door')){
     const p=door.to
-    if(!p || Math.abs(door.x-p.x)+Math.abs(door.y-p.y)!==1) return ['door']
-    if(compound.items.some(t=>t.type==='trap'&&sameTile(t,p)) || sites.some(s=>sameTile(s,p)) || endpoints.has(p.x+':'+p.y)) errors.push('overlap')
+    if(!p || Math.abs(door.x-p.x)+Math.abs(door.y-p.y)!==1) { report(door,'door'); return ['door'] }
+    if(compound.items.some(t=>t.type==='trap'&&sameTile(t,p)) || sites.some(s=>sameTile(s,p)) || endpoints.has(p.x+':'+p.y)) { errors.push('overlap'); report(door,'overlap') }
     endpoints.add(p.x+':'+p.y)
     // Each blocked edge must have a bypass even with every door closed.
-    if(!findShortestPath(compound,door,p,locked).length) errors.push('bypass')
+    if(!findShortestPath(compound,door,p,locked).length) { errors.push('bypass'); report(door,'bypass') }
   }
   for(const s of sites){
     const tile=s.x+':'+s.y
-    if(!s.id || ids.has(s.id) || tiles.has(tile)) errors.push('duplicate')
+    if(!s.id || ids.has(s.id) || tiles.has(tile)) { errors.push('duplicate'); report(s,'duplicate') }
     ids.add(s.id); tiles.add(tile)
     const path=findShortestPath(compound,visit.entrance,s,locked)
-    if(path.length<2 || compound.items.some(i=>i.type==='trap' && sameTile(i,s))) errors.push('placement')
+    if(path.length<2 || compound.items.some(i=>i.type==='trap' && sameTile(i,s))) { errors.push('placement'); report(s,'placement') }
     if(s.key && (!sites.some(source=>source.loot?.item===s.key && !source.key) ||
       config.items[s.key]?.use!==s.type ||
-      (config.items[s.key]?.consume && sites.filter(o=>o.key===s.key).length>1))) errors.push('key')
-    if(s.loot && (!config.items[s.loot.item] || Math.abs(s.loot.steps??0)>config.caps.steps)) errors.push('loot')
-    if(s.mandatory && path.length+findShortestPath(compound,s,visit.target).length-2+visit.minimumSteps/2>visit.stepBudget) errors.push('budget')
-    if(s.puzzle && (!s.puzzle.options.includes(s.puzzle.answer) || s.limit<1)) errors.push('puzzle')
-    if(s.repeatable && s.rewards?.length && !s.maxUses) errors.push('unbounded')
-    if(s.rewards?.some(r=>Math.abs(r.steps??0)>config.caps.steps || Math.abs(r.health??0)>config.caps.health || (r.item && !config.items[r.item]))) errors.push('reward')
+      (config.items[s.key]?.consume && sites.filter(o=>o.key===s.key).length>1))) { errors.push('key'); report(s,'key') }
+    if(s.loot && (!config.items[s.loot.item] || Math.abs(s.loot.steps??0)>config.caps.steps)) { errors.push('loot'); report(s,'loot') }
+    if(s.mandatory && path.length+findShortestPath(compound,s,visit.target).length-2+visit.minimumSteps/2>visit.stepBudget) { errors.push('budget'); report(s,'budget') }
+    if(s.puzzle && (!s.puzzle.options.includes(s.puzzle.answer) || s.limit<1)) { errors.push('puzzle'); report(s,'puzzle') }
+    if(s.repeatable && s.rewards?.length && !s.maxUses) { errors.push('unbounded'); report(s,'unbounded') }
+    if(s.rewards?.some(r=>Math.abs(r.steps??0)>config.caps.steps || Math.abs(r.health??0)>config.caps.health || (r.item && !config.items[r.item]))) { errors.push('reward'); report(s,'reward') }
   }
   for(let i=0;i<sites.length;i++) for(const s of sites){
     if(s.key && !sites.some(t=>t.loot?.item===s.key && sorted.has(t.id))) continue
     if(s.requiresItem && !sites.some(t=>t.loot?.item===s.requiresItem && sorted.has(t.id))) continue
     if((s.requires??[]).every(id=>sorted.has(id))) sorted.add(s.id)
   }
-  if(sorted.size!==ids.size) errors.push('dependency')
+  if(sorted.size!==ids.size) { errors.push('dependency'); report(sites.find(s=>!sorted.has(s.id)),'dependency') }
   return errors
 }
 

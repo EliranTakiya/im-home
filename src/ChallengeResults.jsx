@@ -1,3 +1,4 @@
+import {collected} from './treasures.js'
 import {useState} from 'react'
 import {loadChallengeProgress} from './challenges/progress.js'
 import {AdventureSummary} from './AdventureHud.jsx'
@@ -35,6 +36,7 @@ export default function ChallengeResults({ house, visit, onReplay, onHouses, gue
         {Object.entries({'יעילות':score.efficiency,'חיים':score.survival,'מלכודות':score.handledTraps,'ציוד':score.equipment,'השלמה':score.completion,...score.details.lines}).map(([key,n])=><p key={key}>{key} · {n}</p>)}
         <p>{score.details.titles.join(' · ')}</p>
       </details>}
+      <details><summary>אוצרות חדשים בביקור</summary>{collected(visit).map(t=><p key={t.id}>{t.icon} {t.name} · {t.description}</p>)}</details>
       {visit.adventure && <AdventureSummary adventure={visit.adventure} />}
       <div className="challenge-result-reward"><small>{success ? 'הישג שנשמר' : 'פרס השלמה'}</small><b>{success ? `${house.title} · ${MEDALS[medal].title}` : 'לא הוענק פרס השלמה'}</b></div>
   </WideModal>

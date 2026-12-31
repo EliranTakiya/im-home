@@ -19,7 +19,7 @@ import AudioSettings from './AudioSettings.jsx'
 import { audioManager, musicContextForScreen } from './audioManager.js'
 import { createVisitEquipment, loadEquipmentStore } from './equipment.js'
 import { createVisit, loadActiveVisit, saveActiveVisit } from './visitEngine.js'
-import { createChallengeVisit } from './challengeVisit.js'
+import { startAdventure } from './challengeVisit.js'
 import { CHALLENGE_HOUSES, getChallengeHouse } from './challenges/houses.js'
 import { clearActiveChallenge, loadActiveChallenge, loadChallengeProgress, recordChallengeAttempt, rememberChallengeDestination, saveActiveChallenge, saveChallengeProgress } from './challenges/progress.js'
 import { selectChallengeVisitTarget } from './visitSelection.js'
@@ -213,10 +213,11 @@ function App() {
   function startChallengeWithEquipment() {
     if (!challengeDraft) return
     if (challengeDraft.visitType !== 'challenge' || challengeDraft.mapSource !== 'challenge-catalog' || !getChallengeHouse(challengeDraft.houseId)) return
-    const session = createChallengeVisit(challengeDraft, { recentPuzzles:readRecords().slice(-10).map(r=>r.index), id: challengeDraft.id, difficulty: challengeDraft.guardianDifficulty, perkSelection: challengeDraft.perkSelection ?? {}, equipment: createVisitEquipment(loadEquipmentStore(), challengeDraft.selectedToolIds ?? []), previousDestination: challengeProgress.houses[challengeDraft.houseId]?.lastDestination })
-    if (!session) return
+    const generated = startAdventure(challengeDraft, { recentPuzzles:readRecords().slice(-10).map(r=>r.index), id: challengeDraft.id, difficulty: challengeDraft.guardianDifficulty, perkSelection: challengeDraft.perkSelection ?? {}, equipment: createVisitEquipment(loadEquipmentStore(), challengeDraft.selectedToolIds ?? []), previousDestination: challengeProgress.houses[challengeDraft.houseId]?.lastDestination })
+    if (!generated) { setVisitSaveError('לא נמצא מסלול בטוח. נסו שוב.'); return }
+    const session=generated.visit
     try{prepareRelics(session,loadProfile());createCombat(session);session.previousBest=challengeProgress.houses[challengeDraft.houseId]?.bestSteps}catch{setVisitSaveError('לא ניתן לקרוא את האוצרות');return}
-    const active = { version: 1, houseId: challengeDraft.houseId, houseVersion: getChallengeHouse(challengeDraft.houseId).version, compound: challengeDraft.compound, visit: session }
+    const active = { version: 1, houseId: challengeDraft.houseId, houseVersion: getChallengeHouse(challengeDraft.houseId).version, compound: generated.compound, visit: session }
     if (!saveActiveChallenge(active)) return
     const nextProgress = rememberChallengeDestination(challengeProgress, challengeDraft.houseId, session.target)
     saveChallengeProgress(nextProgress)

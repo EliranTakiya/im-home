@@ -1,3 +1,4 @@
+import {getChallengeHouse} from './challenges/houses.js'
 import {advanced} from './advancedScore.js'
 import {grantOre,loadCrafts} from './crafting.js'
 import {deploySkills,milestones} from './skills.js'
@@ -75,7 +76,7 @@ export function choose(p,id,slot){
 }
 
 export function award(p,v){
-  if(v.houseId!=='beginner-house'||v.visitType!=='challenge')return p
+  if(!getChallengeHouse(v.houseId)||v.visitType!=='challenge')return p
   const sources=(v.adventure?.sites??[]).filter(s=>s.status==='done'&&['secret','chest','room'].includes(s.type)).map(s=>s.id)
   if(v.outcome==='completed')sources.push('victory')
   if(v.adventure?.trail?.status==='done')sources.push('seal')
@@ -101,7 +102,7 @@ export function award(p,v){
   return data
 }
 export function prepareRelics(v,p){
-  if(v.relics||v.houseId!=='beginner-house'||v.visitType!=='challenge')return
+  if(v.relics||!getChallengeHouse(v.houseId)||v.visitType!=='challenge')return
   v.relics={spent:[],items:p.equipped.filter(id=>p.owned[id]&&!p.used[id]).slice(0,2)}
   deploySkills(v,p)
   loadCrafts(v,p)
@@ -147,4 +148,20 @@ export function exhibits(c,p){
     if(!p.owned[id]||!r)return []
     return [{x:r.x,y:r.y,icon:treasures.find(t=>t.id===id)?.icon}]
   })
+}
+
+export function collected(visit,entries){
+  if(!visit.relics)return []
+  try {
+    const profile=award(loadProfile(),visit)
+    const ids=entries?.map(e=>e.type==='trail'?'seal':e.site)
+    const fresh=treasures.filter(t=>profile.owned[t.id]?.visit===visit.id)
+    if(!ids)return fresh
+    const matching=fresh.filter(t=>ids.includes(profile.owned[t.id].source))
+    if(matching.some(t=>['t8','t9','t10'].includes(t.id)))return matching.concat(fresh.filter(t=>t.id==='t11'))
+    return matching
+  } catch {
+    // VisitGame reports storage errors. Never block the results screen.
+    return []
+  }
 }

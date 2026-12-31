@@ -13,9 +13,30 @@ export function createChallengeProgress() {
 
 export function normalizeChallengeProgress(value) {
   if (value?.version !== CHALLENGE_PROGRESS_VERSION || !value.houses || typeof value.houses !== 'object') return createChallengeProgress()
+  const houses = {...value.houses}
+  function restore(id, medal) {
+    if (!Object.hasOwn(MEDAL_RANK, medal) || !getChallengeHouse(id)) return
+    const record = houses[id] ?? {}
+    if (MEDAL_RANK[medal] > (MEDAL_RANK[record.bestMedal] ?? 0)) houses[id] = {...record, bestMedal: medal}
+  }
+  for (const [id, record] of Object.entries(houses)) {
+    if (Array.isArray(record?.medals)) for (const medal of record.medals) restore(id, medal)
+  }
+  if (Array.isArray(value.rewardLedger)) {
+    for (const entry of value.rewardLedger) restore(entry?.houseId, entry?.medal)
+  }
+  if (Array.isArray(value.history)) for (const entry of value.history) {
+    restore(entry?.houseId, entry?.medal)
+    if (!entry || entry.medal || entry.outcome !== 'completed') continue
+    const house=getChallengeHouse(entry.houseId)
+    if (house && entry.houseVersion===house.version && Number.isSafeInteger(entry.stepsTaken) &&
+        Number.isSafeInteger(entry.minimumSteps) && entry.minimumSteps>0 && entry.stepsTaken>0 && entry.remainingHealth>0) {
+      restore(house.id,medalForAttempt(house,{...entry,guest:{stepsTaken:entry.stepsTaken,health:entry.remainingHealth}}))
+    }
+  }
   return {
     version: CHALLENGE_PROGRESS_VERSION,
-    houses: value.houses,
+    houses,
     history: Array.isArray(value.history) ? value.history : [],
     rewardLedger: Array.isArray(value.rewardLedger) ? value.rewardLedger : [],
   }
@@ -134,7 +155,7 @@ export function recordChallengeAttempt(progressValue, houseId, visit, { endedAt 
   progress.history.unshift(attempt)
   const previous = progress.houses[houseId] ?? { completed: false, bestSteps: null, bestMedal: null, medals: [] }
   const bestSteps = medal ? Math.min(previous.bestSteps ?? Infinity, visit.guest.stepsTaken) : previous.bestSteps
-  const bestMedal = medal && MEDAL_RANK[medal] > MEDAL_RANK[previous.bestMedal] ? medal : previous.bestMedal
+  const bestMedal = medal && MEDAL_RANK[medal] > (MEDAL_RANK[previous.bestMedal] ?? 0) ? medal : previous.bestMedal
   const medals = [...new Set([...(previous.medals ?? []), ...(medal ? [medal] : [])])]
   progress.houses[houseId] = {
     ...previous,

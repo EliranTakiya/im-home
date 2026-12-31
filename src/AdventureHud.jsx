@@ -43,7 +43,7 @@ function Encounter({site,visit,compound,act}) {
   if(site.status==='done') return <p className="adv-success">✓ {site.name} · {site.selected?rewardText(site.selected):site.type==='secret'?'השריד נאסף':site.link?'המנגנון הופעל':'הדלת פתוחה'}</p>
   if(site.status==='exhausted') return <p className="adv-error">הניסיונות אזלו. התחנה אינה חובה, אפשר להמשיך.</p>
   if(availableSite(visit)!==site) return null
-  if(site.type==='secret') return <div className="adv-secret"><h3>✦ {site.name}</h3><p>מצאתם שריד נדיר. אספו אותו ובחרו כיצד להמשיך.</p>
+  if(site.type==='secret') return <div className="adv-secret"><h3>✦ {site.name}</h3><p>השריד יתווסף לאוסף בשתי הבחירות ואין לו יכולת פעילה. הישארות שומרת על המיקום והחיים.{site.exit&&' המעבר מעביר אתכם מיד ליעד המצוין. לאחר הבחירה המעבר נסגר.'}</p>
     <button onClick={()=>send('stay')}>הישארו כאן</button>
     {site.exit && <button disabled={(site.risk&&visit.guest.health<=adventureConfig.trail.risk)||compound.items.some(t=>t.type==="trap"&&t.x===site.exit.x&&t.y===site.exit.y)} onClick={()=>send('pass')}>מעבר סודי אל {coordinate(site.exit)} {site.risk&&' · עלות '+adventureConfig.trail.risk+' חיים'}</button>}</div>
   if(site.loot || site.type==='door'){
@@ -155,6 +155,7 @@ export function AdventureHud({visit,compound,act}) {
 export function AdventureSummary({adventure}) {
   return <details className="adv-summary"><summary>סיכום המסע · תחנות, אתגרים ופרסים</summary>
     {Object.entries(adventureStats(adventure)).map(([name,n])=><div key={name}>{name} · {n}</div>)}
+    {adventure.journal.filter(e=>['trail','relic'].includes(e.type)).map(e=><div key={e.id}>{e.text}</div>)}
     {adventure.sites.filter(s=>s.selected).map(s=><div key={s.id}>{s.name} · {rewardText(s.selected)}</div>)}
   </details>
 }

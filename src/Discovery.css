@@ -1,0 +1,7 @@
+.reward-reveal{width:min(92vw,430px);max-height:86dvh;overflow:auto;border:2px double #eec576;border-radius:18px;background:radial-gradient(ellipse at top,#413051,#101222 80%);color:#fff3d6;text-align:center;box-shadow:0 0 45px #d48d4538;font:16px/1.45 system-ui}
+.reward-reveal::backdrop{background:#060519ad}
+.reward-reveal h2,.reward-reveal strong{color:#ffd588}
+.reward-reveal section{border-top:1px solid #d9ad6355;padding:10px}
+.reward-reveal button{position:sticky;bottom:0;padding:12px 30px;border:1px solid #fff0b4;border-radius:10px;background:linear-gradient(#ffe4a1,#bc8748);color:#190e24;font:inherit;cursor:pointer}
+@media(prefers-reduced-motion:no-preference){.reward-reveal[open]{animation:reward-rise .32s ease-out}}
+@keyframes reward-rise{from{opacity:.3;transform:translateY(12px) scale(.96)}}

@@ -56,7 +56,7 @@ export function eventGift(id){
 }
 
 // Validate new layouts without changing legacy movement or calibrated budgets.
-export function safeExpedition(c){
+export function safeExpedition(c,report=()=>{}){
   const {map,items}=c
   const sites=map.adventureSites??[]
   const traps=items.filter(i=>i.type==='trap')
@@ -69,6 +69,40 @@ export function safeExpedition(c){
   const safe={...c,map:{...map,walls:[...(map.walls??[]),...traps,...gas]}}
   const path=point=>findShortestPath(safe,map.entrances[0],point,{adventure:{sites}})
   const route=path(map.destination)
-  return route.length>0 && 2*(route.length-1)<=calculateStepBudget(c,map.destination)
-    && sites.every(site=>path(site).length && (!site.exit||path(site.exit).length))
+  if(!route.length || 2*(route.length-1)>calculateStepBudget(c,map.destination)){
+    report(null,'route')
+    return false
+  }
+  return sites.every(site=>{
+    if(path(site).length && (!site.exit||path(site.exit).length))return true
+    report(site,'unsafe')
+    return false
+  })
+}
+
+const messages={
+  door:'קצה הדלת חייב להיות במשבצת סמוכה',overlap:'קצה הדלת חופף לתחנה או למלכודת',
+  bypass:'נדרש מעקף לדלת הסגורה',duplicate:'מיקום או מזהה כפול',placement:'מיקום חסום או בכניסה',
+  key:'נדרש מפתח מתאים וזמין לפני הפתיחה',dependency:'תנאי חסר או תלות מעגלית',
+  unsafe:'אין נתיב בטוח לתחנה או ליציאה ממנה',route:'נדרש מעקף בטוח ליעד בתקציב הצעדים'
+}
+export function expeditionIssue(c){
+  const sites=c.map.adventureSites??[]
+  let issue
+  const report=(site,code)=>{
+    const index=sites.indexOf(site)
+    issue??={site,text:(index<0?'':'תחנה '+(index+1)+' · '+site.name+' — ')+(messages[code]??'בדקו את הגדרות התחנה והתגמול')}
+  }
+  validatePlan(c,{entrance:c.map.entrances[0]},sites,report)
+  if(issue)return issue
+  if(!validSites(c,sites)){
+    const site=sites.find(s=>s.exit&&(!isWalkableTile(c,s.exit)||[...sites,...c.items.filter(t=>t.type==='trap'),...c.map.entrances,...sites.flatMap(t=>[t.to,t!==s&&t.exit]).filter(Boolean)].some(p=>p.x===s.exit.x&&p.y===s.exit.y)))
+    if(site)return {site,text:'תחנה '+(sites.indexOf(site)+1)+' · יציאת המעבר חסומה או תפוסה'}
+    const clue=sites.filter(s=>s.evidence)
+    if(clue.length===1)return {site:clue[0],text:'נדרשת עדות נוספת בתחנה אחרת'}
+    return {site:sites.find(s=>s.link||s.requires?.length),text:'בדקו את הקישור למלכודת, תנאי התחנות ושרשרת האתגרים'}
+  }
+  if(!c.map.destination)return {text:'בחרו יעד ביקור נגיש בעורך הראשי'}
+  if(!safeExpedition(c,report))return issue
+  return null
 }

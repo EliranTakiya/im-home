@@ -13,3 +13,12 @@
   .exp-editor select{font-size:16px}
   .exp-editor .exp-grid{grid-auto-rows:44px}
 }
+
+.exp-editor button[aria-invalid=true]{outline:2px solid #ffb28e;background:#8b2639;color:white}
+.builder-screen .builder-topbar{position:sticky;top:0;z-index:6}
+.builder-header-actions>.edit-option{width:auto;flex:none;white-space:nowrap;padding:5px 8px;margin:0;border:1px solid #bd9154;border-radius:8px;color:#ffe1a0;background:#241a33;min-height:32px;cursor:pointer}
+@media(max-width:760px){
+  .builder-screen .builder-header-actions>.edit-option{font-size:12px;padding-inline:4px}
+  .builder-screen .builder-topbar .builder-brand{display:none}
+  .builder-screen .builder-header-actions{width:100%;justify-content:space-between;gap:3px}
+}

@@ -4,7 +4,7 @@ import {makePuzzle,topics} from './adultPuzzles.js'
 import DesignStudio from './DesignStudio.jsx'
 import {useRef,useState} from 'react'
 import {isWalkableTile} from './navigation.js'
-import {templates,siteFor,validSites} from './expedition.js'
+import {templates,siteFor,expeditionIssue} from './expedition.js'
 import './ExpeditionEditor.css'
 
 export default function ExpeditionEditor({compound,update,apply}){
@@ -26,6 +26,7 @@ export default function ExpeditionEditor({compound,update,apply}){
   const [risk,setRisk]=useState(false)
   const [exit,setExit]=useState(null)
   const map=compound.map,sites=map.adventureSites??[]
+  const issue=expeditionIssue(compound)
   const preview=templates[kind].challenge?makePuzzle(level*50+category*2):null
   function place(x,y){
     const found=sites.find(s=>s.x===x&&s.y===y)
@@ -99,11 +100,11 @@ export default function ExpeditionEditor({compound,update,apply}){
         {Array.from({length:map.height*map.width},(_,i)=>{
           const x=i%map.width,y=Math.floor(i/map.width)
           const found=sites.find(s=>s.x===x&&s.y===y)
-          return <button key={i} title={found?.name} disabled={!found&&(!isWalkableTile(compound,{x,y})||compound.items.some(t=>t.type==="trap"&&t.x===x&&t.y===y))} onClick={()=>place(x,y)}>{found?sites.indexOf(found)+1:sites.some(s=>s.exit?.x===x&&s.exit.y===y)?'✦':sites.some(s=>s.to?.x===x&&s.to.y===y)?'▥':'·'}</button>
+          return <button key={i} aria-invalid={!!found&&issue?.site===found} title={found&&issue?.site===found?issue.text:found?.name} disabled={!found&&(!isWalkableTile(compound,{x,y})||compound.items.some(t=>t.type==="trap"&&t.x===x&&t.y===y))} onClick={()=>place(x,y)}>{found?sites.indexOf(found)+1:sites.some(s=>s.exit?.x===x&&s.exit.y===y)?'✦':sites.some(s=>s.to?.x===x&&s.to.y===y)?'▥':'·'}</button>
         })}
       </div>
       <p>{sites.map((s,i)=>(i+1)+'. '+s.name).join(' · ')}</p>
-      <strong>{validSites(compound,sites)?'התוכנית תקינה. שמרו בעורך הראשי.':'בדקו מפתחות, מעקפים, מיקומים ומרחק מהכניסה.'}</strong>
+      <strong role="status">{issue?.text??"התוכנית תקינה. שמרו בעורך הראשי."}</strong>
     </dialog>
   </>
 }
